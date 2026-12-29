@@ -1,5 +1,42 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench 使用指南 · 可追溯照片批量处理</title><meta name="description" content="Photo Workbench 的传统修图参数、批量导出、质量指标和 CLI/MCP 接口。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/guide/"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/src/style.css"></head><body><header><a class="brand" href="/">▣ Photo Workbench</a><nav><a href="/">工作台</a><a href="https://github.com/linyuxuanlin/photo-workbench">GitHub ↗</a></nav></header><main><section class="intro"><div><p class="kicker">FIELD EDITION / TECHNICAL GUIDE</p><h1>一套配方，一份交付记录。</h1><p>不生成图像、不是 RAW 显影和色彩校准软件。</p></div></section><article class="panel" style="max-width:850px;margin-top:15px"><h2>使用流程</h2><ol><li>导入 JPEG、PNG、WebP。浏览器仅在会话内存持有素材，刷新即丢失。</li><li>选择代表性照片并设为参考。调节全局参数，查看原图、处理预览及亮度直方图。参考照片只记录来源，不会自动匹配其他照片。</li><li>检查不同曝光、光线与实际对象细节。保存配方 JSON；同一组参数应用于全部照片。混合光线应分组处理。</li><li>逐张生成副本、下载 ZIP 和 JSON/CSV 清单，记录原始与输出 SHA-256、尺寸与配方、完全重复文件及提醒。原图保留。</li></ol><h2>参数定义</h2><ul><li>曝光 EV：解码 sRGB 转线性光，乘以 2^EV，再编码回 sRGB。范围 ±2 EV；不能恢复原始剪切或 RAW 信息。</li><li>冷暖：红通道线性光乘 2^(warmth/100)，蓝通道乘相反系数；±30。不是开尔文温度或相机白平衡校准。</li><li>色偏：绿通道乘 2^(-tint/100)，±20；正值偏品红。与冷暖组成可复用 RGB 增益。</li><li>对比：以编码 sRGB 0.5 为中心乘 1+contrast/100；饱和度以编码 RGB 的 Rec.709 权重亮度为中心乘 1+saturation/100；结果限制在 0–255。</li><li>旋转按 EXIF 自动定向后的图像处理。中心裁切 0–20% 表示每个维度合计减少的比例。JPEG 使用白色透明背景，PNG 保留透明度；输出不保留 EXIF 或原始 ICC 配置。</li></ul><h2>指标解释</h2><p>64 桶亮度直方图；亮度 ≤2 和 ≥253 的端点比例，以及任一通道 ≥253 的比例。预览以缩放像素计算，交付报告使用编码前完整裁切像素。JPEG 压缩可造成少量差异。提醒不是图像审美、曝光准确性、色差校准或真实色彩保证。SHA-256 相同仅指完全重复字节，不判断相似图像。</p><h2>限制与隐私</h2><p>仅静态图像，不支持动画。最多 60 张，每张 30MB、20MP，浏览器交付包最大 200MB。解码及处理依赖本机内存；大批量请拆分或使用 CLI。取消在当前照片结束后停止。仅传统全局修图，无人脸或物品重新生成。输出元数据移除不等于隐去画面中的可见个人信息。原图必须由用户另外保管。</p><h2>CLI / MCP</h2><pre style="white-space:pre-wrap">git clone https://github.com/linyuxuanlin/photo-workbench.git
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench 使用指南 · 可追溯照片批量处理</title><meta name="description" content="Photo Workbench 的传统修图参数、批量导出、质量指标和 CLI/MCP 接口。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/guide/"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/src/style.css"></head>
+<body class="guide">
+<header>
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="29" height="29">Photo Workbench</a>
+  <nav><a href="/">工作台</a><a href="https://github.com/linyuxuanlin/photo-workbench">GitHub ↗</a></nav>
+</header>
+<main><article>
+<h1>照片批量处理与交付指南</h1>
+<p>在本机预览、选片和调色，导出一组副本和可核对的清单。工作台只处理已经渲染的静态图片。刷新或清空任务会丢失本次会话，请先下载需要的文件。</p>
+<h2 id="formats">导入格式与限制</h2>
+<p>支持 JPEG、PNG 和 WebP。最多 60 张，每张不超过 30 MB，解码后不超过 2,000 万像素。浏览器交付包上限 200 MB。大批量可拆分处理或使用 CLI。不支持 HEIC、HEIF、RAW 和动画。</p>
+<p>已有 HEIC 照片可以在 Mac 的“预览”或“照片”中打开，选择“文件”里的“导出”，选 JPEG 或 PNG，另存到本机后导入副本。请保留原文件，直接改后缀无法转换格式。iPhone 的“兼容性最佳”设置只影响之后拍摄的照片。详见 <a href="https://support.apple.com/en-us/116944" target="_blank" rel="noopener noreferrer">Apple 格式转换说明 ↗</a>。RAW 请先在本机显影并导出支持的格式。清单中的原图哈希对应实际导入的文件。</p>
+<h2>灯箱与选片</h2>
+<ol>
+<li>拖放照片或选择“导入照片”。也可试用三张原创 CC0 合成样片并单独导出。首次成功添加本机照片时，样片会自动跳过，仍可查看。点“包含合成样片”可恢复全部样片的交付。演示配方仍对本机照片生效，可在全局配方中重置或导入其他配方。</li>
+<li>用底片栏、方向键或上一张和下一张按钮换图。点网格图标展开接触印样。选中“设为参考”只记录文件名，再点一次取消。不会自动匹配颜色。</li>
+<li>本机照片默认全部交付。“跳过此张”只排除这张的输出，仍保留原图和清单行。点“恢复交付”可撤销。“移出当前照片”会把照片从本次任务中移出，磁盘原文件保留。</li>
+<li>拖动分割线对照同一张照片的原图与调整后预览。旋转或裁切后请用并排查看。单独查看原图和预览时可放大灯箱，按 Esc 退出。预览长边最多 1,000 像素。</li>
+<li>全局配方应用于所有未跳过的照片。可保存和导入配方 JSON，导入后需重新选择本机参考图。不同光线建议分组处理。</li>
+</ol>
+<h2>核对交付</h2>
+<p>生成交付包后下载 ZIP，内含成功处理的副本、manifest.json 和 delivery.csv。清单按原顺序保留文件名。JSON 还记录全局配方、参考图和尺寸分组。副本编号对应原顺序，跳过时会有空号。</p>
+<p>exported 表示已导出，skipped 表示已跳过，error 表示处理失败，cancelled 表示剩余任务停止。取消在当前照片完成后生效。核对原文件与副本可使用各自的 SHA-256。原文件 SHA-256 相同只表示字节完全相同，工作台不会判断相似度或自动删图。</p>
+<p>更改照片、选片、参考图或参数后，交付记录仍对应上次导出。重新生成期间可继续下载旧版。新旧交付包合计上限为 200 MB，包含清单与 ZIP 文件头。超出容量、生成异常或没有可用副本时，保留旧版。可先下载并确认“释放上次导出”，再重新生成。释放不会修改选片、配方或原文件。</p>
+<p>取消或部分文件失败时，若本次已有可用副本且容量足够，处理结束后会用部分结果替换旧版，并显示成功张数。需要保留两版时请提前下载旧版。</p>
+<h2>参数定义</h2>
+<ul>
+<li>曝光 EV 将解码的 sRGB 转为线性光，乘以 2^EV，再编码回 sRGB。范围 ±2 EV，无法恢复原始剪切或 RAW 信息。</li>
+<li>冷暖让线性红通道乘 2^(warmth/100)，蓝通道乘相反指数的系数。范围 ±30，仅表示相对增益，不代表开尔文温度。</li>
+<li>色偏让绿通道乘 2^(-tint/100)。范围 ±20，正值偏品红。</li>
+<li>对比度以编码 sRGB 0.5 为中心乘 1+contrast/100。饱和度以编码 RGB 的 Rec.709 权重亮度为中心乘 1+saturation/100。结果限制在 0 至 255。</li>
+<li>按 EXIF 自动定向后旋转。中心裁切为 0 至 20%，表示每个维度合计减少的比例。JPEG 使用白色透明背景，PNG 保留透明度。输出不保留 EXIF 或原始 ICC 配置。</li>
+</ul>
+<h2>指标与隐私</h2>
+<p>亮度直方图有 64 桶。暗端为亮度 ≤2，亮端为亮度 ≥253，通道高端为任一通道 ≥253。数值比较旋转、中心裁切和背景处理后的调色前后像素。预览使用缩放像素，交付清单使用编码前的完整裁切像素。JPEG 压缩可引入差异。端点提醒不评定照片质量，也不提供色彩管理打样或校准保证。</p>
+<p>照片仅在本机处理，无上传、追踪、人脸重绘或生成式修图。请自行保管原图。输出仍保留画面中可见的个人信息，清单包含文件名，分享前请检查。</p>
+<h2>CLI / MCP</h2>
+<pre>git clone https://github.com/linyuxuanlin/photo-workbench.git
 cd photo-workbench
 npm ci
 node bin/cli.mjs batch ./delivery recipe.json a.jpg b.png
-node bin/mcp.mjs</pre><p>详见 <a href="https://github.com/linyuxuanlin/photo-workbench">源码 README</a> 和 <a href="/ai-tool.json">工具描述</a>。演示是原创合成场景与色块，非真实照片。MIT 软件许可；演示 CC0。</p></article><footer><a href="/">返回工作台 ↗</a><span>PHOTO WORKBENCH / TECHNICAL GUIDE</span></footer></main></body></html>
+node bin/mcp.mjs</pre><p>详见 <a href="https://github.com/linyuxuanlin/photo-workbench">源码 README</a> 和 <a href="/ai-tool.json">工具描述</a>。演示是原创合成场景与色块，非真实照片。软件采用 MIT 许可，演示采用 CC0。</p></article><footer><a href="/">返回工作台 ↗</a><span>PHOTO WORKBENCH / TECHNICAL GUIDE</span></footer></main></body></html>

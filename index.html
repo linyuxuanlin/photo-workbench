@@ -1,1 +1,173 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench · 照片批量交付工作台</title><meta name="description" content="本地批量处理 JPEG、PNG、WebP，传统曝光和色调参数、参考预设、直方图与剪切提醒，导出实际副本和可追溯清单。不上传、不生成图像。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/"><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#f3f0e8"><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Photo Workbench","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","url":"https://photo-workbench.wiki-power.com/","description":"Local deterministic batch finishing for JPEG, PNG and WebP with reproducible recipes and delivery manifest."}</script></head><body><header><a class="brand" href="/"><span class="mark" aria-hidden="true">▣</span> Photo<span>Workbench</span></a><nav><a href="/guide/">指南 / Guide</a><a href="https://github.com/linyuxuanlin/photo-workbench">GitHub ↗</a></nav><span class="local">● 本地处理</span></header><main><section class="intro"><div><p class="kicker">FIELD EDITION / PHOTO FINISHING</p><h1>同一组照片，<br class="narrow">同一套标准。</h1><p>为交付而修图：先选参考，调一张，批量复用可追溯配方。<br>不重绘人物，不改变对象，不上传原片。</p></div><div class="top-actions"><button id="demo" class="primary">打开演示素材 ↗</button><button id="reset">清空任务</button><p id="session-status" role="status">未导入照片</p></div></section><nav class="jump" aria-label="工作台导航"><a href="#source">01 素材</a><a href="#proof">02 对照</a><a href="#recipe">03 配方</a><a href="#delivery">04 交付</a></nav><div class="layout"><aside class="rail panel" id="source"><div class="heading"><span>01</span><h2>素材 / Source</h2></div><label id="drop" class="drop"><input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple><strong>＋ 导入照片</strong><small>拖入 JPEG / PNG / WebP<br>最多 60 张，30 MB/张，20 MP</small></label><div id="file-status" role="status" class="message"></div><div class="strip-head"><b id="count">0 张</b><button id="reference" disabled>设为参考</button></div><div id="filmstrip" class="filmstrip" aria-label="照片列表"></div><p class="micro">当前选择用于预览。设为参考只记录当前选择；批量处理使用明确的同一组参数，不自动匹配颜色。</p><button id="remove" disabled>移除当前照片</button></aside><section class="center panel" id="proof"><div class="heading"><span>02</span><h2>对照 / Proof</h2><span id="ref-label" class="ref-label">无参考</span></div><div class="stage"><div id="empty"><div class="frame-icon">⌜　⌝<br>⌞　⌟</div><p>导入实际照片，或打开原创合成演示</p><small>原始图像不会被覆盖</small></div><div id="comparison" hidden><div class="image-pair"><figure><img id="original" alt="当前原图缩略预览"><figcaption>原图 / SOURCE</figcaption></figure><figure><img id="edited" alt="处理预览"><figcaption>预览 / PROOF</figcaption></figure></div><p id="image-info"></p></div></div><div class="quality"><div><h3>亮度直方图</h3><p>预览采样 · 最终清单使用完整像素</p></div><canvas id="histogram" width="400" height="100" aria-label="亮度直方图"></canvas><div class="metrics" id="metrics"><span>暗端 —</span><span>亮端 —</span><span>通道高端 —</span></div></div><div class="notice">端点比例只反映编码像素，不等于曝光正确、真实色彩校准或 RAW 高光恢复。</div></section><aside class="tools panel" id="recipe"><div class="heading"><span>03</span><h2>配方 / Recipe</h2></div><div id="controls"></div><details><summary>构图与输出</summary><label>旋转<select id="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label><label>对称中心裁切 <output id="crop-value">0%</output><input id="crop" type="range" min="0" max="20" step="1" value="0"></label><label>输出格式<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option></select></label><label>JPEG 质量 <output id="quality-value">92%</output><input id="quality" type="range" min="0.5" max="1" step="0.01" value="0.92"></label></details><div class="buttons"><button id="reset-recipe">归零</button><button id="save-recipe">保存配方</button><label class="import">导入配方<input id="recipe-file" type="file" accept="application/json,.json"></label></div><div id="preview-status" role="status" class="message"></div><button class="primary full" id="export" disabled>批量生成交付包</button><button id="cancel" class="full" disabled>取消剩余任务</button><p class="micro">逐张处理，交付包上限 200 MB。取消保留已成功处理的副本。</p></aside></div><section class="delivery panel" id="delivery"><div class="heading"><span>04</span><h2>交付清单 / Delivery</h2><span id="progress" role="status">尚未处理</span></div><div class="delivery-actions"><button id="download-zip" class="primary" disabled>下载 ZIP 交付包</button><button id="download-manifest" disabled>清单 JSON</button><button id="download-csv" disabled>清单 CSV</button></div><div id="report" class="report"><p>将记录每张原图与输出的 SHA-256、尺寸、处理配方、亮度端点提醒和完全重复文件。原图仅在本机会话内，不会写回。</p></div></section><noscript>批处理需要 JavaScript；也可使用 <a href="/guide/">本地 CLI/MCP</a>。</noscript><footer><span>PHOTO WORKBENCH / NO SYNTHETIC RETOUCH</span><span>无账户 · 无上传 · 无追踪</span><a href="/guide/">使用与技术说明 ↗</a></footer></main><script type="module" src="/src/app.mjs"></script></body></html>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench · 照片批量交付工作台</title><meta name="description" content="本地批量处理 JPEG、PNG、WebP，传统曝光和色调参数、参考预设、直方图与剪切提醒，导出实际副本和可追溯清单。不上传、不生成图像。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/"><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#18191c"><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Photo Workbench","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","url":"https://photo-workbench.wiki-power.com/","description":"Local deterministic batch finishing for JPEG, PNG and WebP with reproducible recipes and delivery manifest."}</script></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M2 16h20M7 4v4m5-4v4m5-4v4M7 16v4m5-4v4m5-4v4M12 8v8"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 12h10m5 0h3M3 18h3m5 0h10"/><circle cx="9.5" cy="6" r="2.2"/><circle cx="15.5" cy="12" r="2.2"/><circle cx="8.5" cy="18" r="2.2"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M6 21V4q3-2 6 0t7 0v10q-4 2-7 0t-6 0"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 2v20M5 8v8m3-8v8"/></symbol>
+  <symbol id="compare" viewBox="0 0 24 24"><rect x="2" y="5" width="8" height="14" rx="1"/><rect x="14" y="5" width="8" height="14" rx="1"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-7 4 1 7m4-7-1 7"/></symbol>
+  <symbol id="photos" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="15" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12M6 15l5-5 3 3 2-2 5 5"/><circle cx="16" cy="7" r="1"/></symbol>
+</svg>
+<header>
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="29" height="29">Photo Workbench</a>
+  <span class="local">本地处理</span>
+  <nav>
+    <a href="/guide/" target="_blank" rel="noopener"><svg><use href="#book"/></svg>指南</a>
+    <a class="repo" href="https://github.com/linyuxuanlin/photo-workbench" target="_blank" rel="noopener">GitHub ↗</a>
+    <a class="history" href="#delivery"><svg><use href="#box"/></svg>交付<span class="wide">记录</span><span id="history-count" hidden></span></a>
+  </nav>
+</header>
+<main>
+  <div class="layout">
+    <div class="workspace">
+      <section id="proof" aria-label="照片灯箱">
+        <div class="toolbar" id="viewer-tools" hidden>
+          <div class="filename"><span id="origin"></span><strong id="name"></strong></div>
+          <div class="modes" role="group" aria-label="查看方式">
+            <button data-mode="before">原图</button>
+            <button data-mode="split"><svg><use href="#split"/></svg>分割</button>
+            <button data-mode="pair"><svg><use href="#compare"/></svg>并排</button>
+            <button data-mode="after">预览</button>
+          </div>
+          <button id="focus" class="icon" aria-label="放大灯箱" title="放大灯箱"><svg><use href="#expand"/></svg></button>
+        </div>
+        <p id="geometry-note" role="status" hidden></p>
+        <div class="stage" id="drop">
+          <div id="empty">
+            <i class="corners" aria-hidden="true"></i>
+            <div class="slides" aria-hidden="true">
+              <div><img src="/demo/scene-3.jpg" alt=""><span>PW &nbsp; 03</span></div>
+              <div><img src="/demo/scene-2.jpg" alt=""><span>PW &nbsp; 02</span></div>
+              <div><img src="/demo/scene-1.jpg" alt=""><span>PW &nbsp; 01</span></div>
+            </div>
+            <h1><span>拖放照片到灯箱</span><span>选择照片开始</span></h1>
+            <p>JPEG、PNG 或 WebP · 最多 60 张</p>
+            <div class="start">
+              <button id="import" class="primary"><svg><use href="#plus"/></svg>导入照片</button>
+              <button id="demo"><svg><use href="#photos"/></svg>试用合成样片</button>
+            </div>
+            <p class="limits">单张上限 30 MB / 20 MP <span>·</span> <a href="/guide/#formats" target="_blank" rel="noopener">HEIC / RAW 不支持 ↗</a></p>
+          </div>
+          <div id="comparison" data-view="split" hidden>
+            <div id="pair">
+              <figure class="before"><img id="original" alt="当前原图缩放预览"><figcaption>原图</figcaption></figure>
+              <figure class="after"><img id="edited" alt="当前照片的配方预览"><figcaption>调整后预览</figcaption></figure>
+              <label id="divider"><input id="split-position" type="range" min="0" max="100" value="50" aria-label="原图与预览分割位置"><span><svg class="back"><use href="#arrow"/></svg><svg><use href="#arrow"/></svg></span></label>
+            </div>
+            <span id="loading" role="status"></span>
+          </div>
+        </div>
+        <div class="viewer-foot" id="viewer-foot" hidden>
+          <div class="pager">
+            <button class="icon" id="prev" aria-label="上一张"><svg class="back"><use href="#arrow"/></svg></button>
+            <b id="position"></b>
+            <button class="icon" id="next" aria-label="下一张"><svg><use href="#arrow"/></svg></button>
+          </div>
+          <span id="image-info"></span>
+          <button id="reference" title="仅记录参考照片，不自动匹配颜色"><svg><use href="#pin"/></svg><span>设为参考</span></button>
+          <button id="skip" title="仅从本次输出中排除，保留原图">跳过此张</button>
+        </div>
+      </section>
+      <div id="file-status" role="status" class="message"></div>
+      <section id="source">
+        <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <div class="strip-head">
+          <h2><svg><use href="#film"/></svg>底片栏</h2><span id="count">0 张</span>
+          <span id="session-status" role="status">原图留在本机，不上传</span>
+          <button id="strip-toggle" aria-controls="filmstrip" aria-expanded="true" hidden>收起</button>
+          <button id="add" title="添加 JPEG、PNG、WebP，每张最多 30 MB / 20 MP，合计最多 60 张" hidden><svg><use href="#plus"/></svg>添加</button>
+          <button id="grid-toggle" class="icon" aria-label="展开接触印样" title="展开接触印样" aria-pressed="false" hidden><svg><use href="#grid"/></svg></button>
+          <button id="reset" class="icon" aria-label="清空任务" title="清空任务" hidden><svg><use href="#trash"/></svg></button>
+        </div>
+        <div id="filmstrip" aria-label="照片列表"></div>
+        <div id="strip-meta" hidden>
+          <span id="ref-label"></span>
+          <button id="include-demo" hidden>包含合成样片</button>
+          <button id="remove-demo" hidden>移出全部样片</button>
+          <button id="remove">移出当前照片</button>
+        </div>
+      </section>
+    </div>
+    <aside id="recipe">
+      <div class="recipe-head">
+        <h2><svg><use href="#sliders"/></svg>全局配方</h2>
+        <span id="demo-recipe" role="status" hidden></span>
+        <button id="reset-recipe"><svg><use href="#undo"/></svg>重置</button>
+      </div>
+      <details id="scope" open>
+        <summary>亮度直方图<span class="legend"><i></i>调整前<i></i>调整后</span></summary>
+        <div class="chart">
+          <canvas id="histogram" width="512" height="144" aria-label="亮度直方图"></canvas>
+          <span id="chart-empty">等待照片</span>
+        </div>
+        <div id="metrics"></div>
+        <p class="note" id="metric-note" hidden>当前构图 · 缩略预览采样（长边 ≤ 1000 px）</p>
+      </details>
+      <section class="adjustments">
+        <div id="controls"></div>
+        <div class="buttons">
+          <button id="load-recipe">导入配方</button>
+          <input id="recipe-file" type="file" accept="application/json,.json" hidden>
+          <button id="save-recipe">保存配方</button>
+        </div>
+        <div id="recipe-status" class="message" role="status"></div>
+      </section>
+      <details id="output">
+        <summary>构图与输出<span id="output-label">JPEG · 92%</span></summary>
+        <div class="options">
+          <label>旋转<select id="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+          <label>输出格式<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option></select></label>
+          <label>对称中心裁切 <output id="crop-value">0%</output><input id="crop" type="range" min="0" max="20" step="1" value="0"></label>
+          <label id="quality-label">JPEG 质量 <output id="quality-value">92%</output><input id="quality" type="range" min="0.5" max="1" step="0.01" value="0.92"></label>
+        </div>
+      </details>
+      <div class="export-area">
+        <div id="preview-status" role="status"></div>
+        <p id="selection"></p>
+        <button class="primary" id="export" disabled><svg><use href="#box"/></svg><span>生成交付包</span></button>
+        <button id="cancel" hidden>取消剩余任务</button>
+        <p class="note" id="export-note">副本 + JSON / CSV 清单 · 上限 200 MB</p>
+        <a id="latest" href="#delivery" hidden></a>
+      </div>
+    </aside>
+  </div>
+  <section id="delivery">
+    <div class="delivery-head"><h2><svg><use href="#box"/></svg>交付记录</h2><span id="progress" role="status">尚未导出</span><a href="#proof">返回灯箱 ↑</a></div>
+    <div id="attempt" role="status"></div>
+    <p id="stale" role="status" hidden></p>
+    <p id="snapshot" hidden></p>
+    <div class="delivery-actions" hidden>
+      <button id="download-zip" class="primary" disabled><svg><use href="#download"/></svg>下载 ZIP</button>
+      <button id="download-manifest" disabled>清单 JSON</button>
+      <button id="download-csv" disabled>清单 CSV</button>
+      <button id="release">释放上次导出</button>
+    </div>
+    <p id="zip-status" role="status" class="error"></p>
+    <p id="report-note" hidden>按完整输出分辨率统计，编码前测量。结果可能与缩略预览略有差异。</p>
+    <div id="report"></div>
+  </section>
+  <noscript>批处理需要 JavaScript。也可使用 <a href="/guide/">本地 CLI/MCP</a>。</noscript>
+  <footer>
+    <span>仅本机处理 · 无上传 · 刷新将清空任务</span>
+    <a href="/guide/" target="_blank" rel="noopener">使用与技术说明 ↗</a>
+    <a href="https://github.com/linyuxuanlin/photo-workbench" target="_blank" rel="noopener">GitHub ↗</a>
+  </footer>
+</main>
+<dialog id="confirm-session" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+  <form method="dialog">
+    <h2 id="confirm-title">确认操作</h2>
+    <p id="confirm-message"></p>
+    <div><button id="confirm-cancel" value="cancel" autofocus>返回</button><button id="confirm-ok" value="ok" class="primary">确认</button></div>
+  </form>
+</dialog>
+<script type="module" src="/src/app.mjs"></script>
+</body></html>

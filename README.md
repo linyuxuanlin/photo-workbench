@@ -43,3 +43,13 @@ Exposure is linear-light multiplication by 2^EV after sRGB decoding. Relative wa
 ## Verification
 
 `npm test`. For live browser regression, install Playwright or set PW_PATH to its importable module and CHROME_PATH to Chrome. Start `npm run preview` and run `node tests/browser.mjs` and `node tests/large-browser.mjs` (or set TEST_URL to a deployed site). Four responsive widths, actual ZIP integrity and matching SHA-256, exact duplicates, corrupt file, cancel, 21 MP rejection/18 MP processing, WebP and no network while editing are tested. The sample scenes are original synthetic illustrations, not photographs, and released CC0. Software MIT.
+
+### Browser selection and delivery
+
+Use the strip or arrow keys to navigate. Split view compares the same frame before and after adjustment. Rotation and cropping switch that comparison to separate frames. Preview resolution is limited to 1000 px on the long side. The reference records a filename only.
+
+The three CC0 synthetic samples start with a demonstration recipe and can be exported on their own. The first successful local import automatically skips the samples and keeps them available for comparison. Use “包含合成样片” to include them again. The demo recipe stays active until reset or replaced. A skipped entry has status `skipped` in JSON and CSV, retains the source filename and hash when readable, and has no output. Exported copies retain their original position numbers. Browser JSON entries also record the boolean `synthetic` for built-in demo assets. CLI and MCP behavior is unchanged.
+
+Changing inputs, reference, selection or recipe marks the previous export as stale. Its downloads remain available during regeneration. The previous and pending packages share 200 MB, including manifests and ZIP headers. If the replacement exceeds that budget, fails or yields no copies, the prior snapshot stays available. A completed partial batch with usable copies replaces it and shows the count. Download the previous package before regenerating if you need both. Releasing the snapshot and clearing the session each require confirmation. HEIC and RAW require local conversion before import, as described in the [guide](./guide/index.html#formats).
+
+The Node suite generates 20 synthetic files, exercises the browser delivery module with the Sharp processor, and checks every ZIP entry against the source files and standalone manifests using `unzip`. The Playwright suite runs the canvas path separately. Set `SCREENSHOT_DIR=playwright-output/redesign` to keep the baseline captures separate.
