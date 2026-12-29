@@ -1,0 +1,6 @@
+# Photo Workbench
+Local deterministic batch finishing of JPEG/PNG/WebP. No generative retouching, uploading, automatic color matching or calibrated color claims. A reference photograph records the chosen source. Global EV, relative red/blue warmth, green tint, contrast, saturation, rotate and center crop. Original files remain separate; export actual photos and a SHA-256 manifest. Pixel clipping diagnostics are not objective quality or color accuracy.
+- [Workspace](https://photo-workbench.wiki-power.com/)
+- [Guide and parameter definitions](https://photo-workbench.wiki-power.com/guide/)
+- [Machine-readable tool description](https://photo-workbench.wiki-power.com/ai-tool.json)
+- [CLI and MCP source](https://github.com/linyuxuanlin/photo-workbench)

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://photo-workbench.wiki-power.com/sitemap.xml
