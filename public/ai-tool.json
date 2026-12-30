@@ -3,18 +3,32 @@
   "version": "0.1.0",
   "site": "https://photo-workbench.wiki-power.com/",
   "description": "Local deterministic global photo finishing, reproducible batch recipe, SHA-256 manifests and clipping diagnostics",
-  "cli": "node bin/cli.mjs batch OUTPUT_DIR RECIPE.json image1.jpg image2.png",
+  "source": "https://github.com/linyuxuanlin/photo-workbench",
+  "setup": "Node.js 22+. Run npm ci in the trusted checkout. Replace /absolute/path/to/photo-workbench with its physical absolute path only in your private local commands and client configuration. Never resolve bin scripts relative to the client's working directory.",
+  "demo": {
+    "recipe": "public/demo/recipe.json",
+    "files": ["public/demo/scene-1.jpg", "public/demo/scene-2.jpg"],
+    "output": "With a stable physical local HOME, run makeOutput before each demo in a subshell. Pass its fresh private absolute path as outputDirectory. After clean success only, run check in the same shell to verify counts and original and copy SHA-256.",
+    "makeOutput": "OUT=$(mktemp -d \"${HOME:?}/photo-workbench.XXXXXXXX\") || exit 1",
+    "expected": ["001-scene-1.jpg", "002-scene-2.jpg", "manifest.json"],
+    "check": "node \"/absolute/path/to/photo-workbench/examples/check-demo.mjs\" \"${OUT:?}\""
+  },
+  "cli": "node \"/absolute/path/to/photo-workbench/bin/cli.mjs\" batch \"${OUT:?}\" \"/absolute/path/to/photo-workbench/public/demo/recipe.json\" \"/absolute/path/to/photo-workbench/public/demo/scene-1.jpg\" \"/absolute/path/to/photo-workbench/public/demo/scene-2.jpg\"",
   "mcp": {
     "transport": "stdio",
     "command": "node",
     "args": [
-      "bin/mcp.mjs"
+      "/absolute/path/to/photo-workbench/bin/mcp.mjs"
     ],
+    "identity": "Before sending paths, verify initialize result.serverInfo.name is photo-workbench and tools/list matches tools below. Stop on mismatch.",
+    "firstCall": { "name": "get_recipe_limits", "arguments": {} },
+    "demo": "node \"/absolute/path/to/photo-workbench/examples/mcp-demo.mjs\" \"${OUT:?}\"",
     "tools": [
       "get_recipe_limits",
       "finish_batch"
     ],
     "finish_batch": {
+      "inputs": "Inspect defaults and ranges in get_recipe_limits content[0].text first. Use absolute files, a fresh absolute outputDirectory and the flat JSON object from demo.recipe.",
       "result": "structuredContent and JSON in content[0].text",
       "isError": {
         "partial": true,
@@ -70,7 +84,8 @@
     "total": "Requested copies, excluding skipped. Browser cancellations count separately from file failures.",
     "errors": "errorCode and error on failed entries or at batch level",
     "privacy": "Reports retain basenames and available hashes. Requests may contain full paths. Check visible details before sharing.",
-    "directory": "Private stable local directory, no symlink components. Requires a verified directory anchor and hard links.",
+    "directory": "Private stable local directory, no symlink components. Requires hard links and a verified macOS /.vol or Linux /proc/self/fd anchor.",
+    "cleanupWarning": "Check the returned report even when complete. A directory close warning can be absent from manifest.json. Preserve the outcome and inspect the files. Batch errors still use CLI exit 1.",
     "preflight": "Missing inputs stay failed. Existing input aliases of output slots and changed sources are rejected.",
     "batchErrors": "Top-level errorCode and error. Manifest fields are optional. If manifestState is uncertain, inspect any copies and treat even a complete-looking manifest as unconfirmed.",
     "existingManifest": "blocks batch",

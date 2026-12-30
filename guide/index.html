@@ -35,12 +35,45 @@
 <h2>指标与隐私</h2>
 <p>亮度直方图有 64 桶。暗端为亮度 ≤2，亮端为亮度 ≥253，通道高端为任一通道 ≥253。数值比较旋转、中心裁切和背景处理后的调色前后像素。预览使用缩放像素，交付清单使用编码前的完整裁切像素。JPEG 压缩可引入差异。端点提醒不评定照片质量，也不提供色彩管理打样或校准保证。</p>
 <p>照片仅在本机处理，无上传、追踪、人脸重绘或生成式修图。请自行保管原图。清单中的原图和参考图只记录文件名，错误使用固定代码和简短说明。文件名、哈希和画面内容仍可能涉及隐私，分享前请检查。命令行参数和 MCP 请求可能含完整路径。</p>
-<h2>CLI / MCP</h2>
+<h2 id="cli">CLI 首次运行</h2>
+<p>在 <a href="https://github.com/linyuxuanlin/photo-workbench">Photo Workbench 源码</a>根目录用 Node.js 22 或更高版本运行 <code>npm ci</code>，再用 <code>pwd -P</code> 取得项目绝对路径。仅在本机把下方各段的 <code>/absolute/path/to/photo-workbench</code> 换成该路径。之后可从 macOS 或 Linux 任意工作目录运行，无需构建或启动网站。</p>
+<p>示例使用仓库中的 <a href="/demo/recipe.json">public/demo/recipe.json</a> 和两张原创 CC0 合成样片。请确认 HOME 是本机稳定、无符号链接的绝对路径，或将 <code>${HOME:?}</code> 替换为自己控制的本机私有父目录。每段命令都会在其中新建一个权限为 0700 的目录，并打印位置。请保留结果以便核对，勿公开本机路径。</p>
+<pre>(
+  PW='/absolute/path/to/photo-workbench'
+  OUT=$(mktemp -d "${HOME:?}/photo-workbench.XXXXXXXX") || exit 1
+  printf 'Output: %s\n' "$OUT"
+  rc=0
+  node "$PW/bin/cli.mjs" batch "$OUT" "$PW/public/demo/recipe.json" \
+    "$PW/public/demo/scene-1.jpg" "$PW/public/demo/scene-2.jpg" || rc=$?
+  printf 'CLI exit %s\n' "$rc"
+  [ "$rc" -eq 0 ] || exit "$rc"
+  node "$PW/examples/check-demo.mjs" "$OUT"
+)</pre>
+<p>成功时显示 <code>CLI exit 0</code>。目录中应只有 001-scene-1.jpg、002-scene-2.jpg 和 manifest.json。核对脚本检查配方、文件名和统计，重新计算原图与副本的 SHA-256，逐项比对清单。通过后显示 <code>manifest.json verified: complete, total=2, exported=2, failed=0</code>，核对失败会以非零状态退出。</p>
+<h2 id="mcp">MCP 本机配置与验证</h2>
+<p><a href="/ai-tool.json">公开工具描述</a>中的路径是占位符。将替换后的配置仅保存到自己的本机客户端，勿提交或发布。相对路径可能从客户端工作目录启动其他项目的同名脚本。下方为 TOML 示例，JSON 客户端可使用相同的 command 和 args 配置 stdio。确保客户端能找到 Node.js 22 或更高版本。</p>
+<pre>[mcp_servers.photo-workbench]
+command = "node"
+args = ["/absolute/path/to/photo-workbench/bin/mcp.mjs"]</pre>
+<ol>
+<li>发送文件路径前，确认 initialize 返回的 result.serverInfo.name 是 photo-workbench。发送 notifications/initialized 后，核对 tools/list 只有 get_recipe_limits 和 finish_batch。若不符立即停止并检查启动路径。</li>
+<li>先用空对象 <code>{}</code> 调用 get_recipe_limits，解析 result.content[0].text 中的 JSON，查看 defaults 和 ranges。</li>
+<li>再调用 finish_batch。files 填两张样片的绝对路径数组，outputDirectory 填新建的私有目录绝对路径，recipe 填配方文件中的扁平 JSON 对象。</li>
+</ol>
+<p>下面的独立示例会按上述顺序通过 stdio 调用本机服务，无需更改客户端设置。成功时显示 <code>finish_batch isError=false</code> 和 <code>MCP demo exit 0</code>，输出文件和核对方法与 CLI 相同。</p>
+<pre>(
+  PW='/absolute/path/to/photo-workbench'
+  OUT=$(mktemp -d "${HOME:?}/photo-workbench.XXXXXXXX") || exit 1
+  printf 'Output: %s\n' "$OUT"
+  rc=0
+  node "$PW/examples/mcp-demo.mjs" "$OUT" || rc=$?
+  printf 'MCP demo exit %s\n' "$rc"
+  [ "$rc" -eq 0 ] || exit "$rc"
+  node "$PW/examples/check-demo.mjs" "$OUT"
+)</pre>
+<h2>CLI 与 MCP 结果处理</h2>
 <p>请使用自己控制的本地私有目录，避免使用符号链接、共享或同步目录。处理期间保持原图和目录位置稳定。批处理会先检查全部输入，缺失文件和断链会保留失败记录，即使随后生成了同名副本。已有 manifest.json 会阻止批次启动，副本重名只影响对应条目。成功副本会保留，不覆盖、不自动重试。请等待处理结束后再读取清单。</p>
-<p>CLI 全部成功退出码为 0，部分或全部文件失败为 2，以上两种情况均向标准输出写入清单。参数、配方、目录或清单写入异常时退出码为 1，错误 JSON 写入标准错误流。MCP 的 finish_batch 在部分成功或失败时返回 isError=true。请查看 structuredContent 中的统计、errorCode 和 error。</p>
-<p>CLI 和 MCP 需要系统支持目录身份定位和硬链接。程序会复核目录和文件身份，仍无法排除所有并发改动。若 manifestState 为 uncertain，清单可能缺失、残缺或看起来完整。请以退出码或 MCP 返回结果为准，检查目录中已有的副本，重新运行时使用新目录。</p>
-<pre>git clone https://github.com/linyuxuanlin/photo-workbench.git
-cd photo-workbench
-npm ci
-node bin/cli.mjs batch ./delivery recipe.json a.jpg b.png
-node bin/mcp.mjs</pre><p>详见 <a href="https://github.com/linyuxuanlin/photo-workbench">源码 README</a> 和 <a href="/ai-tool.json">工具描述</a>。演示是原创合成场景与色块，非真实照片。软件采用 MIT 许可，演示采用 CC0。</p></article><footer><a href="/">返回工作台 ↗</a><span>PHOTO WORKBENCH / TECHNICAL GUIDE</span></footer></main></body></html>
+<p>CLI 仅在 complete 且无 cleanupWarning 时退出码为 0。部分或全部文件处理失败，或返回 cleanupWarning（即使 complete），退出码为 2。两者均向标准输出写入 JSON 报告。参数、配方、目录或清单写入异常时退出码为 1，即使同时带有清理警告，错误 JSON 也写入标准错误流。</p>
+<p>MCP 的 finish_batch 仅在 complete 且无 cleanupWarning 时返回 isError=false。partial、failed 或任何 cleanupWarning 都返回 isError=true。请查看 result.structuredContent 或 result.content[0].text 中的同一份 JSON，核对统计、errorCode 和 error。服务进程可继续接收请求。关闭目录句柄时的警告可能只出现在返回报告中，磁盘清单可能没有该字段。请保留原有 outcome 并检查文件，避免盲目重试。</p>
+<p>CLI 和 MCP 需要硬链接和可验证的目录锚点，macOS 使用 <code>/.vol</code>，Linux 使用 <code>/proc/self/fd</code>。macOS 会先验证并解析标准 /tmp 和 /var 映射。若无法验证锚点，程序将停止。请换用支持这些功能的本地环境。程序会复核目录和文件身份，仍无法排除所有并发改动。若 manifestState 为 uncertain，清单可能缺失、残缺或看起来完整。请以退出码或 MCP 返回结果为准，检查目录中已有的副本，重新运行时使用新目录。</p>
+<p>详见 <a href="https://github.com/linyuxuanlin/photo-workbench">源码 README</a> 和 <a href="/ai-tool.json">工具描述</a>。演示采用原创合成场景与色块。软件采用 MIT 许可，演示采用 CC0。</p></article><footer><a href="/">返回工作台 ↗</a><span>PHOTO WORKBENCH / TECHNICAL GUIDE</span></footer></main></body></html>

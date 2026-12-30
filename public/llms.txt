@@ -4,8 +4,44 @@ Local deterministic batch finishing of JPEG/PNG/WebP. No generative retouching, 
 - [Guide and parameter definitions](https://photo-workbench.wiki-power.com/guide/)
 - [Machine-readable tool description](https://photo-workbench.wiki-power.com/ai-tool.json)
 - [CLI and MCP source](https://github.com/linyuxuanlin/photo-workbench)
+- [CC0 scene demo recipe](https://photo-workbench.wiki-power.com/demo/recipe.json)
 
+First run on macOS or Linux with Node.js 22+. Run npm ci at the checkout root and use pwd -P there. Replace /absolute/path/to/photo-workbench with that absolute path locally. The guide has runnable shell blocks for any working directory. Use a stable, local, symlink-free absolute HOME. Each block creates a fresh private directory. Hard links and a verified macOS /.vol or Linux /proc/self/fd directory anchor are required.
+
+## CLI with two CC0 synthetic scenes
+```sh
+(
+  OUT=$(mktemp -d "${HOME:?}/photo-workbench.XXXXXXXX") || exit 1
+  printf 'Output: %s\n' "$OUT"
+  rc=0
+  node "/absolute/path/to/photo-workbench/bin/cli.mjs" batch "${OUT:?}" "/absolute/path/to/photo-workbench/public/demo/recipe.json" "/absolute/path/to/photo-workbench/public/demo/scene-1.jpg" "/absolute/path/to/photo-workbench/public/demo/scene-2.jpg" || rc=$?
+  printf 'CLI exit %s\n' "$rc"
+  [ "$rc" -eq 0 ] || exit "$rc"
+  node "/absolute/path/to/photo-workbench/examples/check-demo.mjs" "${OUT:?}"
+)
+```
+
+## MCP stdio
+In private local MCP client settings use stdio, command "node", args ["/absolute/path/to/photo-workbench/bin/mcp.mjs"]. Never publish resolved settings or rely on the client working directory. Before sharing paths, verify initialize result.serverInfo.name equals photo-workbench and tools/list after notifications/initialized shows exactly get_recipe_limits and finish_batch. Stop on mismatch.
+Call get_recipe_limits with {} first. Parse defaults and ranges from result.content[0].text. Then call finish_batch with absolute files, a fresh absolute outputDirectory and the flat JSON object from public/demo/recipe.json as recipe. The standalone client resolves the placeholder in memory.
+
+```sh
+(
+  OUT=$(mktemp -d "${HOME:?}/photo-workbench.XXXXXXXX") || exit 1
+  printf 'Output: %s\n' "$OUT"
+  rc=0
+  node "/absolute/path/to/photo-workbench/examples/mcp-demo.mjs" "${OUT:?}" || rc=$?
+  printf 'MCP demo exit %s\n' "$rc"
+  [ "$rc" -eq 0 ] || exit "$rc"
+  node "/absolute/path/to/photo-workbench/examples/check-demo.mjs" "${OUT:?}"
+)
+```
+
+Expect exit 0 and exactly 001-scene-1.jpg, 002-scene-2.jpg and manifest.json. The check verifies complete with total=2, exported=2, failed=0 and recomputes originalSha256 and outputSha256.
+
+## Results
 Read outcome (complete, partial, failed), total, exported and failed in the JSON manifest. Browser total excludes skipped and includes cancelled. Failed entries carry errorCode and a safe error message. Check filenames, hashes and visible image details before sharing. Requests may contain full paths.
-CLI exit 0 means complete. Exit 2 means partial or failed with per-file errors. Both print the manifest to stdout. Exit 1 reports usage, setup, recipe or manifest failure as JSON on stderr.
-MCP finish_batch returns the report in structuredContent and as JSON text, with isError true for partial or failed. Use a fresh, private, stable local directory without links. Missing inputs stay failed. Reject unknown recipe keys. Existing manifests block the batch. Copy collisions fail that entry. Keep successful outputs. No overwriting or automatic retry.
+CLI exit 0 means complete without cleanupWarning. Exit 2 means partial or failed with file errors, or cleanupWarning even when complete. Both print the report to stdout. Exit 1 reports usage, setup, recipe or manifest failure as JSON on stderr, even with a warning.
+MCP finish_batch returns the report in result.structuredContent and as JSON in result.content[0].text. Check result.isError on each finish_batch call. It is false only for complete without cleanupWarning and true for partial, failed or any cleanupWarning. A directory close warning can appear only in the response after manifest.json was written. Preserve the outcome, inspect the destination and verify retained copies before use.
+Use a fresh, private, stable local directory without links. Missing inputs stay failed. Reject unknown recipe keys. Existing manifests block the batch. Copy collisions fail that entry. Keep successful outputs. No overwriting or automatic retry.
 If manifestState is uncertain, copies may exist and even a complete-looking manifest is unconfirmed. Inspect the files and follow the CLI or MCP failure result. Setup errors may omit manifest fields.
