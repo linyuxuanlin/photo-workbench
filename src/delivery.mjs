@@ -1,4 +1,4 @@
-import { LIMITS, manifest, outputName, recipe } from './core.mjs'
+import { LIMITS, basename, manifest, outputName, recipe } from './core.mjs'
 import { zip } from './zip.mjs'
 
 // Only an accepted local photo can transition a sample set to a mixed batch.
@@ -39,8 +39,6 @@ function artifacts(entries, reference, preset, copies) {
   return { report, json, sheet, files, bytes, copies, archive: () => zip(files) }
 }
 
-const capError = '交付包超过 200 MB 上限，请分批导出'
-
 export async function deliver(items, reference, input, {
   process, stopped = () => false, progress = () => {}, limit = LIMITS.outputBytes, previousBytes = 0
 }) {
@@ -51,25 +49,25 @@ export async function deliver(items, reference, input, {
   let total = 0, over = false
   for (const [i, item] of queue.entries()) {
     const { file } = item
-    const base = { source: file.name, synthetic: !!item.synthetic }
+    const base = { source: basename(file.name), synthetic: !!item.synthetic }
     if (item.skip) {
       // Preserve exact duplicate reporting without decoding or encoding a skipped frame.
       try {
         const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
         base.originalSha256 = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('')
-      } catch (err) {
-        base.error = err.message
+      } catch {
+        base.errorCode = 'HASH_FAILED'
       }
       entries.push({ ...base, status: 'skipped' })
     } else if (over || stopped()) {
       entries.push({ ...base, status: 'cancelled' })
     } else {
-      await progress(i, file.name)
+      await progress(i, base.source)
       try {
         const { blob, report } = await process(file, preset)
         if (total + blob.size > available) {
           over = true
-          entries.push({ ...base, status: 'error', error: previousBytes ? '新旧交付包合计超过 200 MB 上限' : capError })
+          entries.push({ ...base, status: 'error', errorCode: previousBytes ? 'COMBINED_LIMIT' : 'OUTPUT_LIMIT' })
           continue
         }
         const name = outputName(file.name, i, preset.format)
@@ -77,20 +75,22 @@ export async function deliver(items, reference, input, {
         copies.push({ name, blob })
         entries.push({ ...report, ...base, name, status: 'exported' })
       } catch (err) {
-        entries.push({ ...base, status: 'error', error: err.message })
+        const errorCode = err?.message === 'Image encode failed' ? 'IMAGE_ENCODE_FAILED' : 'IMAGE_PROCESSING_FAILED'
+        entries.push({ ...base, status: 'error', errorCode })
       }
     }
   }
   // A failed replacement exposes diagnostics only. Never trim a replacement
   // to the remaining budget and publish it as a successful smaller batch.
-  if (previousBytes && over) return { retained: 'capacity', entries }
-  if (previousBytes && !copies.length) return { retained: 'empty', entries }
+  if (previousBytes && (over || !copies.length)) {
+    return { retained: over ? 'capacity' : 'empty', entries: manifest(entries, reference, preset).entries }
+  }
   let result = artifacts(entries, reference, preset, copies)
-  if (previousBytes && result.bytes > available) return { retained: 'capacity', entries }
+  if (previousBytes && result.bytes > available) return { retained: 'capacity', entries: result.report.entries }
   while (result.bytes > limit && copies.length) {
     const last = entries.findLastIndex(e => e.status === 'exported')
     const { source, originalSha256, synthetic } = entries[last]
-    entries[last] = { source, originalSha256, synthetic, status: 'error', error: capError }
+    entries[last] = { source, originalSha256, synthetic, status: 'error', errorCode: 'OUTPUT_LIMIT' }
     copies.pop()
     result = artifacts(entries, reference, preset, copies)
   }

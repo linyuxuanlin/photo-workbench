@@ -1,4 +1,4 @@
-import { DEFAULT, RANGES, recipe, LIMITS } from './core.mjs'
+import { DEFAULT, RANGES, basename, recipe, recipeDocument, LIMITS } from './core.mjs'
 import { process, thumbnail, errorText } from './browser.mjs'
 import { appendPhoto, deliver, signature } from './delivery.mjs'
 import { preview } from './viewer.mjs'
@@ -77,7 +77,7 @@ for (const key of Object.keys(DEFAULT)) {
 }
 $('reset-recipe').onclick = () => setRecipe(DEFAULT)
 $('save-recipe').onclick = () => {
-  const data = { schema: 'photo-workbench/recipe-v1', reference: reference?.file.name || null, recipe: preset }
+  const data = { schema: 'photo-workbench/recipe-v1', reference: basename(reference?.file.name) || null, recipe: preset }
   download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'photo-recipe.json')
 }
 $('load-recipe').onclick = () => $('recipe-file').click()
@@ -90,8 +90,8 @@ $('recipe-file').onchange = async e => {
   try {
     if (file.size > 100000) throw Error('配方文件过大')
     const json = JSON.parse(await file.text())
-    const input = json?.recipe ?? json
-    if (!Object.keys(DEFAULT).some(k => Object.hasOwn(input, k))) throw Error('缺少配方参数')
+    const input = recipeDocument(json).recipe
+    if (!Object.keys(json.recipe ?? json).length) throw Error('缺少配方参数')
     setRecipe(input)
     reference = null
     status('recipe-status', '已载入配方，请按需重新指定本机参考图。')
@@ -332,7 +332,7 @@ $('drop').ondrop = e => {
 const actions = document.querySelector('.delivery-actions')
 function checkSnapshot() {
   const stale = !!last && last.key !== signature(items, reference, preset)
-  const incomplete = last?.report.entries.some(e => e.status === 'cancelled' || e.status === 'error')
+  const incomplete = last && last.report.outcome !== 'complete'
   $('stale').hidden = !stale
   status('stale', stale ? '照片、选片或配方已变更。下方下载仍是上次导出的版本。' : '')
   $('latest').hidden = !last
@@ -362,13 +362,11 @@ const warningLabels = new Map([
   ['短边不足 1000 px（提醒，非质量判定）', '短边不足']
 ])
 function showReport({ report, copies, bytes, files }) {
-  const { recipe: r, entries, consistency, duplicates } = report
-  const count = type => entries.filter(e => e.status === type).length
-  const extras = [['skipped','跳过'],['error','失败'],['cancelled','已取消']].map(([type,label]) =>
-    count(type) && label + ' ' + count(type) + ' 张').filter(Boolean)
-  const expected = entries.length - count('skipped')
-  const outcome = !copies.length ? '未生成副本' : copies.length < expected ? '部分成功' : '全部成功'
-  const summary = ['上次导出 ' + outcome + ' ' + copies.length + '/' + expected, ...extras]
+  const { recipe: r, entries, consistency, duplicates, outcome, exported, total, skipped, failed, cancelled } = report
+  const extras = [[skipped,'跳过'],[failed,'失败'],[cancelled,'已取消']].map(([n,label]) =>
+    n && label + ' ' + n + ' 张').filter(Boolean)
+  const resultLabel = { complete: '全部成功', partial: '部分成功', failed: '未生成副本' }
+  const summary = ['上次导出 ' + resultLabel[outcome] + ' ' + exported + '/' + total, ...extras]
   if (copies.length) summary.push('ZIP 共 ' + files.length + ' 个文件（' + copies.length + ' 张副本 + 2 份清单）', (bytes / 1048576).toFixed(2) + ' MB')
   else summary.push('仅清单，无副本')
   const snapshot = [
@@ -417,10 +415,11 @@ function showReport({ report, copies, bytes, files }) {
     for (const group of duplicates) content.append(el('p', group.files.join(' · ')))
   }
   $('report').replaceChildren(content)
+  status('zip-status', '')
   status('progress', summary.join(' · '))
   status('snapshot', snapshot)
   $('snapshot').hidden = false
-  $('report-note').hidden = !copies.length
+  $('report-note').hidden = false
   actions.hidden = false
   $('download-zip').disabled = !copies.length
   $('download-manifest').disabled = $('download-csv').disabled = false

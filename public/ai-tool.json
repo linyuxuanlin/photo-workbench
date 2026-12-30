@@ -1,1 +1,82 @@
-{"name":"photo-workbench","version":"0.1.0","site":"https://photo-workbench.wiki-power.com/","description":"Local deterministic global photo finishing, reproducible batch recipe, SHA-256 manifests and clipping diagnostics","cli":"node bin/cli.mjs batch OUTPUT_DIR RECIPE.json image1.jpg image2.png","mcp":{"transport":"stdio","command":"node","args":["bin/mcp.mjs"],"tools":["get_recipe_limits","finish_batch"]},"recipe":{"exposure":0,"warmth":0,"tint":0,"contrast":0,"saturation":0,"rotate":0,"crop":0,"format":"jpeg","quality":0.92},"constraints":{"formats":["jpeg","png","webp"],"maxFiles":60,"maxFileBytes":31457280,"maxPixels":20000000,"browserMaxOutputBytes":209715200,"noGeneration":true,"noUpload":true,"noAutomaticColorCalibration":true}}
+{
+  "name": "photo-workbench",
+  "version": "0.1.0",
+  "site": "https://photo-workbench.wiki-power.com/",
+  "description": "Local deterministic global photo finishing, reproducible batch recipe, SHA-256 manifests and clipping diagnostics",
+  "cli": "node bin/cli.mjs batch OUTPUT_DIR RECIPE.json image1.jpg image2.png",
+  "mcp": {
+    "transport": "stdio",
+    "command": "node",
+    "args": [
+      "bin/mcp.mjs"
+    ],
+    "tools": [
+      "get_recipe_limits",
+      "finish_batch"
+    ],
+    "finish_batch": {
+      "result": "structuredContent and JSON in content[0].text",
+      "isError": {
+        "partial": true,
+        "failed": true,
+        "cleanupWarning": true,
+        "completeWithoutCleanupWarning": false
+      }
+    }
+  },
+  "recipe": {
+    "exposure": 0,
+    "warmth": 0,
+    "tint": 0,
+    "contrast": 0,
+    "saturation": 0,
+    "rotate": 0,
+    "crop": 0,
+    "format": "jpeg",
+    "quality": 0.92
+  },
+  "constraints": {
+    "formats": [
+      "jpeg",
+      "png",
+      "webp"
+    ],
+    "maxFiles": 60,
+    "maxFileBytes": 31457280,
+    "maxPixels": 20000000,
+    "browserMaxOutputBytes": 209715200,
+    "noGeneration": true,
+    "noUpload": true,
+    "noAutomaticColorCalibration": true
+  },
+  "cliExitCodes": {
+    "0": "complete without cleanupWarning, manifest on stdout",
+    "1": "usage, recipe, setup or manifest failure, error JSON on stderr",
+    "2": "partial or failed due to file errors, or cleanupWarning even when complete, report on stdout"
+  },
+  "batch": {
+    "outcome": [
+      "complete",
+      "partial",
+      "failed"
+    ],
+    "counts": [
+      "total",
+      "exported",
+      "failed",
+      "skipped",
+      "cancelled"
+    ],
+    "total": "Requested copies, excluding skipped. Browser cancellations count separately from file failures.",
+    "errors": "errorCode and error on failed entries or at batch level",
+    "privacy": "Reports retain basenames and available hashes. Requests may contain full paths. Check visible details before sharing.",
+    "directory": "Private stable local directory, no symlink components. Requires a verified directory anchor and hard links.",
+    "preflight": "Missing inputs stay failed. Existing input aliases of output slots and changed sources are rejected.",
+    "batchErrors": "Top-level errorCode and error. Manifest fields are optional. If manifestState is uncertain, inspect any copies and treat even a complete-looking manifest as unconfirmed.",
+    "existingManifest": "blocks batch",
+    "existingCopy": "fails that entry",
+    "overwrite": false,
+    "automaticRetry": false,
+    "keepSuccessfulCopies": true
+  }
+}

@@ -16,13 +16,35 @@ Node.js 22+. `npm ci && npm run build && npm run preview`; open the loopback URL
 node bin/cli.mjs batch ./delivery recipe.json image1.jpg image2.png
 ```
 
-Use an unused output directory. CLI creates files with exclusive write, reports per-file failures, and writes manifest.json. Example recipe:
+Use a fresh private directory on a local filesystem you control. Keep its ancestors and inputs stable until the CLI or MCP call finishes. The batch records the identity or error of every input before creating directories or files. A missing input, including a dangling link, stays `INPUT_NOT_FOUND` even if a successful copy later takes that name. An input alias of an existing output slot fails with `INPUT_OUTPUT_ALIAS`. Each read uses one handle, checks identity, size and change times against preflight, and reads at most the original size. A detected substitution fails with `INPUT_CHANGED`.
+
+The CLI and MCP reserve `manifest.json` exclusively. An existing manifest blocks the batch. Each copy is written privately, synced, closed and published with a no-replace hard link. A name collision fails that entry and preserves the existing file. Successful copies keep their original position numbers. Cleanup is best effort and checks file identity before unlinking.
+
+New directories use mode `0700` and files use `0600`. Existing destinations must belong to the caller with no group or other write bits. Output path components must be real directories. On macOS the standard `/tmp` and `/var` mappings are checked and resolved first. Avoid parent traversal after a named component. Publication uses a pinned directory with a verified macOS `/.vol` or Linux `/proc/self/fd` anchor. Without a working anchor the batch fails closed. Copies require hard-link support. Directory and file identity checks can detect changes but cannot rule out every race, same-user interference, ACL grants or crash damage. Avoid shared, remote or actively synced destinations.
+
+| CLI exit | Result | JSON stream |
+| --- | --- | --- |
+| 0 | All requested copies exported (`complete`) without a cleanup warning | stdout, also saved as `manifest.json` |
+| 2 | Some (`partial`) or none (`failed`) exported due to file errors, or a cleanup warning | stdout, also saved as `manifest.json` |
+| 1 | Usage, recipe, setup or manifest failure (`failed`) | stderr, check any copies already written |
+
+Wait for the process to finish before reading the manifest. Check the top-level `outcome`, `total`, `exported` and `failed` fields. Each `error` entry includes a stable `errorCode` such as `INPUT_NOT_FOUND`, `IMAGE_PROCESSING_FAILED` or `OUTPUT_EXISTS` and a short `error` message. No automatic retries or replacement copies.
+
+Batch errors carry top-level `outcome: "failed"`, `errorCode` and `error`. Setup errors return a smaller object with `total`, `exported: 0`, `failed` equal to `total`, and empty `entries`. Manifest fields such as `schema`, `skipped` and `cancelled` are optional in errors. If a report was assembled, its counts describe processing before the batch failure.
+
+For `OUTPUT_CHANGED` or `MANIFEST_WRITE_FAILED`, `manifestState` is `uncertain`. Copies may exist even with empty entries. The manifest may be absent, empty, partial or apparently complete, including after a sync or close failure. Trust the CLI exit status or MCP result over that file. Inspect the destination and verify copies before use. Choose a fresh directory for another run.
+
+Browser manifests count only selected photos in `total`. They report `skipped` separately and count cancellations separately from file errors, so `total = exported + failed + cancelled`. A stopped batch with copies is partial when selected photos remain unexported. Zero copies means failed. Files rejected during import never join the export queue.
+
+Shared reports use source and reference basenames and fixed error messages. Filenames, hashes and visible details can still be sensitive. Review the reports and copies before sharing. CLI arguments and MCP requests may contain full local paths.
+
+Example recipe
 
 ```json
 {"exposure":0.3,"warmth":8,"tint":0,"contrast":7,"saturation":0,"rotate":0,"crop":0,"format":"jpeg","quality":0.92}
 ```
 
-Or import a saved browser recipe object (`recipe` field, optional reference filename). The reference is recorded, not automatically matched. Every accepted output is hashed; exact file duplicates are reported, not deleted. The CLI accepts explicit filenames only.
+The CLI and browser accept a flat recipe or a saved browser recipe object (`recipe` field, optional reference filename). Omitted adjustments use defaults. Unknown adjustment keys, invalid types and out-of-range values fail validation. MCP takes the flat adjustments in its `recipe` argument. The reference is recorded, not automatically matched. Every accepted output is hashed; exact file duplicates are reported, not deleted. The CLI accepts explicit filenames only.
 
 ### MCP stdio
 
@@ -32,7 +54,7 @@ command = "node"
 args = ["/absolute/path/photo-workbench/bin/mcp.mjs"]
 ```
 
-Tools: `get_recipe_limits` and `finish_batch`. The latter takes local `files` array, `outputDirectory`, optional `recipe` and `reference` string. It writes actual processed copies and manifest. No network. Use only input files authorized by their owner.
+`get_recipe_limits` returns defaults and ranges. `finish_batch` takes a local `files` array, `outputDirectory`, optional `recipe` and `reference` string. The tool returns the same report in `result.structuredContent` and as JSON in `result.content[0].text`. Check `result.isError` on each call. It is false for complete without a cleanup warning, and true for partial, failed, or any `cleanupWarning`, including setup errors. A cleanup warning can occur after all copies were exported; preserve the reported outcome, inspect the confirmed or uncertain manifest state and verify the files rather than rerunning blindly. The stdio server can continue handling calls after an error. Processing runs locally. Use only input files authorized by their owner.
 
 ## Mathematical interpretation
 
@@ -48,7 +70,7 @@ Exposure is linear-light multiplication by 2^EV after sRGB decoding. Relative wa
 
 Use the strip or arrow keys to navigate. Split view compares the same frame before and after adjustment. Rotation and cropping switch that comparison to separate frames. Preview resolution is limited to 1000 px on the long side. The reference records a filename only.
 
-The three CC0 synthetic samples start with a demonstration recipe and can be exported on their own. The first successful local import automatically skips the samples and keeps them available for comparison. Use “包含合成样片” to include them again. The demo recipe stays active until reset or replaced. A skipped entry has status `skipped` in JSON and CSV, retains the source filename and hash when readable, and has no output. Exported copies retain their original position numbers. Browser JSON entries also record the boolean `synthetic` for built-in demo assets. CLI and MCP behavior is unchanged.
+The three CC0 synthetic samples start with a demonstration recipe and can be exported on their own. The first successful local import automatically skips the samples and keeps them available for comparison. Use “包含合成样片” to include them again. The demo recipe stays active until reset or replaced. A skipped entry has status `skipped` in JSON and CSV, retains the source filename and hash when readable, and has no output. Exported copies retain their original position numbers. Browser JSON entries also record the boolean `synthetic` for built-in demo assets.
 
 Changing inputs, reference, selection or recipe marks the previous export as stale. Its downloads remain available during regeneration. The previous and pending packages share 200 MB, including manifests and ZIP headers. If the replacement exceeds that budget, fails or yields no copies, the prior snapshot stays available. A completed partial batch with usable copies replaces it and shows the count. Download the previous package before regenerating if you need both. Releasing the snapshot and clearing the session each require confirmation. HEIC and RAW require local conversion before import, as described in the [guide](./guide/index.html#formats).
 

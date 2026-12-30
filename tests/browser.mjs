@@ -148,10 +148,25 @@ try {
     assert.equal(await p.locator('#filmstrip [data-skip=true]').count(), 0)
     await generate()
     const samples = await checkDelivery(demo)
+    assert.deepEqual([samples.outcome, samples.total, samples.exported, samples.failed], ['complete', 3, 3, 0])
     assert.deepEqual(samples.entries.map(e => e.status), Array(3).fill('exported'))
     assert.ok(samples.entries.every(e => e.synthetic))
     assert.equal(samples.recipe.exposure, .3)
     assert.match(await p.locator('#progress').innerText(), /3\/3/)
+    await p.locator('#recipe-file').setInputFiles({
+      name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"exposure":1,"warmht":7}')
+    })
+    await p.waitForFunction(() => document.querySelector('#recipe-status').textContent.includes('无法读取配方'))
+    assert.equal(await p.locator('#exposure').inputValue(), '0.3')
+    await p.evaluate(() => {
+      const read = Blob.prototype.arrayBuffer
+      Blob.prototype.arrayBuffer = function () {
+        Blob.prototype.arrayBuffer = read
+        return Promise.reject(Error('synthetic ZIP failure'))
+      }
+    })
+    await p.locator('#download-zip').click()
+    await p.waitForFunction(() => document.querySelector('#zip-status').textContent.includes('打包失败'))
     await p.locator('#files').setInputFiles([
       {
         name: 'a.jpg',
@@ -178,6 +193,7 @@ try {
         .textContent.includes('预览已更新'),
     )
     await generate()
+    assert.equal(await p.locator('#zip-status').textContent(), '')
     const safe = await checkDelivery(mixed)
     assert.deepEqual(safe.entries.map(e => e.synthetic), [true, true, true, false])
     assert.deepEqual(safe.entries.map(e => e.status), ['skipped', 'skipped', 'skipped', 'exported'])
@@ -269,6 +285,7 @@ try {
     assert.deepEqual(fs.readFileSync(await (await priorDownload).path()), fs.readFileSync(z))
     await verifyPackage(z, priorJson, priorCsv, mixed)
     let stop = await checkDelivery(mixed)
+    assert.deepEqual([stop.outcome, stop.total, stop.exported, stop.failed, stop.cancelled], ['partial', 4, 1, 0, 3])
     assert.ok(stop.entries.some((e) => e.status === 'cancelled'))
     assert.ok(stop.entries.some((e) => e.status === 'exported'))
     assert.deepEqual(stop.entries.map(e => e.status), ['exported', 'cancelled', 'cancelled', 'cancelled'])
@@ -321,6 +338,20 @@ try {
     assert.ok(await p.locator('#download-zip').isHidden())
     assert.equal(await p.locator('#count').innerText(), '1 张')
     assert.equal(await p.locator('#exposure').inputValue(), '0.55')
+    await p.evaluate(() => {
+      const encode = HTMLCanvasElement.prototype.toBlob
+      HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+        if (this.width <= 1000) return encode.call(this, callback, ...args)
+        HTMLCanvasElement.prototype.toBlob = encode
+        callback(null)
+      }
+    })
+    await generate()
+    const failed = JSON.parse(await inspectPayload('#download-manifest'))
+    assert.deepEqual([failed.outcome, failed.total, failed.failed, failed.exported], ['failed', 1, 1, 0])
+    assert.equal(failed.entries[0].errorCode, 'IMAGE_ENCODE_FAILED')
+    assert.ok(await p.locator('#download-zip').isDisabled())
+    assert.match(await p.locator('#progress').innerText(), /未生成副本 0\/1/)
     await generate()
     assert.match(await p.locator('#progress').innerText(), /1\/1/)
     await confirmAction('#reset', true)
