@@ -1,0 +1,99 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench Guide · Batch edits and export checks</title><meta name="description" content="Learn how to compare photos, apply a batch recipe, review clipping warnings and verify exported copies in Photo Workbench. Includes CLI and MCP examples."><link rel="canonical" href="https://photo-workbench.wiki-power.com/en/guide/">
+<link rel="alternate" hreflang="zh-CN" href="https://photo-workbench.wiki-power.com/guide/">
+<link rel="alternate" hreflang="en" href="https://photo-workbench.wiki-power.com/en/guide/">
+<link rel="alternate" hreflang="x-default" href="https://photo-workbench.wiki-power.com/en/guide/">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/src/style.css"></head>
+<body class="guide">
+<header>
+  <a class="brand" href="/en/"><img src="/favicon.svg" alt="" width="29" height="29">Photo Workbench</a>
+  <nav>
+    <a lang="zh-CN" hreflang="zh-CN" href="/guide/" target="_blank" rel="noopener">中文</a>
+    <a href="/en/">Workspace</a><a class="repo" href="https://github.com/linyuxuanlin/photo-workbench">GitHub ↗</a></nav>
+</header>
+<main><article>
+<h1>Edit and export a batch of photos</h1>
+<p>Start in the <a href="/en/">workspace</a> with a group of photos taken in similar light. Adjust one shared recipe, check several frames and download the copies you want to keep. Everything runs on your device. Refreshing the page clears the session.</p>
+
+<h2 id="formats">Files and limits</h2>
+<p>Import up to 60 still images in JPEG, PNG or WebP format. Each file must be at most 30 MB and 20 megapixels. Browser exports have a combined 200 MB limit. Split large batches into smaller groups.</p>
+<p>For HEIC or HEIF, export a JPEG or PNG copy locally first. On a Mac, use File &gt; Export in Preview or Photos. See <a href="https://support.apple.com/en-us/116944" target="_blank" rel="noopener noreferrer">Apple’s conversion instructions</a>. Develop RAW files before import. Keep your originals. Changing a filename extension does not convert the image. Animated images are unsupported. Checksums refer to the files you actually import.</p>
+
+<h2>Choose photos and compare edits</h2>
+<ol>
+  <li>Drop files into the viewer or choose <strong>Import photos</strong>. To practice with three synthetic scenes, choose <strong>Try demo</strong>. You can export the demos on their own.</li>
+  <li>When you first add a local photo to a demo batch, the demos stay visible but are skipped. Choose <strong>Include demos</strong> to export them too. The demo recipe stays active until you reset or replace it.</li>
+  <li>Pick a thumbnail in the filmstrip, use the previous and next buttons or press the left and right arrow keys. The grid button opens a contact sheet. <strong>Set reference</strong> records the current filename for your notes. Select it again to clear the reference. There is no automatic color matching.</li>
+  <li><strong>Skip</strong> excludes a photo from export and keeps its manifest row. Choose <strong>Include</strong> to restore it. <strong>Remove photo</strong> takes it out of the session. Your original file stays on disk.</li>
+  <li>Drag the split handle or focus it with Tab and use the arrow keys. Choose <strong>Before</strong> or <strong>After</strong> for a single view. Rotation or cropping changes the framing, so Split switches to <strong>Side by side</strong>. Press Esc to exit the expanded viewer.</li>
+  <li>Adjust the <strong>Batch recipe</strong>. Navigating changes the preview. The same settings apply to every included photo. Use Tab to reach a slider and arrow keys to fine-tune it. Save your recipe as JSON to reuse it. After loading a recipe, select a reference again if needed. Unknown fields, incorrect types and out-of-range values are rejected. Use the dedicated saved recipe; the picker accepts JSON files up to 100,000 bytes and a large delivery manifest can exceed that limit.</li>
+</ol>
+
+<h2>Read the histogram</h2>
+<p>The 64 bins show how luma is distributed from dark to light. Near black counts pixels at 2 or below. Near white counts pixels at 253 or above. Any RGB ≥ 253 counts pixels with at least one RGB channel at 253 or above. Each percentage compares the same frame before and after color adjustments, following rotation, crop and background handling.</p>
+<p>The preview uses a long edge of up to 1,000 px. The export report measures full-resolution pixels before encoding. JPEG compression can change the readings slightly. Check the image when near-white or near-black pixels increase by more than 1 percentage point, or high-channel pixels by more than 3 points. A short edge below 1,000 px also triggers a reminder. These checks cannot establish color accuracy or judge photo quality.</p>
+
+<h2>Download and verify copies</h2>
+<p>Choose <strong>Export batch</strong>, then <strong>Download ZIP</strong>. The archive includes successful copies, <code>manifest.json</code> and <code>delivery.csv</code>. You can also download copies and manifests separately. Numbering follows the filmstrip, so a skipped photo leaves a gap. Import failures never enter the batch.</p>
+<p>Compare each file’s SHA-256 checksum with <code>originalSha256</code> or <code>outputSha256</code> when available. Identical input bytes form duplicate groups. No photo is deleted automatically. The JSON also records the recipe, reference and output sizes.</p>
+<ul>
+  <li><code>complete</code> means all included photos exported. <code>partial</code> means some succeeded. <code>failed</code> means there are no copies. In that case, check the manifests.</li>
+  <li><code>total</code> is the sum of <code>exported</code>, <code>failed</code> and <code>cancelled</code>. Failed rows have status <code>error</code>. Skipped photos are counted separately. Cancelling stops the queue after the current photo.</li>
+  <li>Edits leave the last export available until a new one replaces it. Even a partial export can replace the last one. Download the previous version first if you need both.</li>
+  <li>The previous and new ZIPs together must fit within 200 MB, including the manifests and ZIP headers. If the new batch exceeds that budget, fails entirely or produces no copies, the previous export remains available. After downloading and checking it, choose <strong>Discard export</strong> to free space. This keeps your selection and recipe.</li>
+</ul>
+
+<h2>How the recipe works</h2>
+<ul>
+  <li><strong>Exposure</strong> multiplies linearized sRGB by 2<sup>EV</sup> (±2 EV). It cannot recover detail already lost to clipping.</li>
+  <li><strong>Warmth</strong> scales linear red by 2<sup> warmth/100</sup> and blue by its reciprocal. The range is ±30 in relative units. <strong>Tint</strong> scales linear green by 2<sup>−tint/100</sup> (±20). Positive values shift toward magenta.</li>
+  <li><strong>Contrast</strong> scales around 0.5 in encoded sRGB by 1 + contrast/100 (±40). <strong>Saturation</strong> scales around Rec. 709 weighted luma by 1 + saturation/100 (±50). Values are limited to 0 through 255.</li>
+  <li>Rotation follows automatic orientation. <strong>Center crop</strong> removes up to 20% of each dimension in total, split evenly between opposite edges. JPEG uses a white background and a quality setting of 50% to 100%. PNG preserves transparency.</li>
+</ul>
+
+<h2>Privacy</h2>
+<p>Photos are processed locally without uploads or tracking. Copies omit original EXIF and ICC profiles. Review visible details, filenames, reference names and checksums before sharing. The manifest uses filenames and fixed error codes. Local command lines and MCP requests can contain full paths.</p>
+
+<h2 id="cli">Run the CLI locally</h2>
+<p>With Node.js 22 or later, run <code>npm ci</code> at the root of the <a href="https://github.com/linyuxuanlin/photo-workbench">source checkout</a>. Run <code>pwd -P</code> there. Substitute that absolute path for <code>/absolute/path/to/photo-workbench</code> in the examples on your own machine. You can then run either example from any working directory on macOS or Linux.</p>
+<p>Use a stable, local, absolute HOME without symlinks. Each example creates a fresh private directory and prints its location. Keep that path private. The examples use the <a href="/demo/recipe.json">demo recipe</a> and two original CC0 scenes.</p>
+<pre>(
+  PW='/absolute/path/to/photo-workbench'
+  OUT=$(mktemp -d "${HOME:?}/photo-workbench.XXXXXXXX") || exit 1
+  printf 'Output: %s\n' "$OUT"
+  rc=0
+  node "$PW/bin/cli.mjs" batch "$OUT" "$PW/public/demo/recipe.json" \
+    "$PW/public/demo/scene-1.jpg" "$PW/public/demo/scene-2.jpg" || rc=$?
+  printf 'CLI exit %s\n' "$rc"
+  [ "$rc" -eq 0 ] || exit "$rc"
+  node "$PW/examples/check-demo.mjs" "$OUT"
+)</pre>
+<p>Expect <code>CLI exit 0</code> and exactly <code>001-scene-1.jpg</code>, <code>002-scene-2.jpg</code> and <code>manifest.json</code>. The check verifies the recipe, names, counts and both sets of SHA-256 checksums. Look for <code>manifest.json verified: complete, total=2, exported=2, failed=0</code>.</p>
+
+<h2 id="mcp">Configure and verify MCP</h2>
+<p>Use the absolute path in private client settings only. The <a href="/ai-tool.json">tool description</a> uses placeholders. Configure stdio with these TOML settings or the same command and arguments in your client’s format.</p>
+<pre>[mcp_servers.photo-workbench]
+command = "node"
+args = ["/absolute/path/to/photo-workbench/bin/mcp.mjs"]</pre>
+<ol>
+  <li>Before sharing paths, verify that <code>initialize</code> returns <code>result.serverInfo.name</code> equal to <code>photo-workbench</code>. After <code>notifications/initialized</code>, check that <code>tools/list</code> shows only <code>get_recipe_limits</code> and <code>finish_batch</code>. Stop on any mismatch.</li>
+  <li>Call <code>get_recipe_limits</code> with <code>{}</code>. Read defaults and ranges from the JSON in <code>result.content[0].text</code>.</li>
+  <li>Call <code>finish_batch</code> with absolute paths in <code>files</code>, a fresh private absolute <code>outputDirectory</code> and the flat demo JSON object as <code>recipe</code>.</li>
+</ol>
+<p>The standalone client follows these steps without changing client settings. Expect <code>finish_batch isError=false</code>, <code>MCP demo exit 0</code> and the same checks as above.</p>
+<pre>(
+  PW='/absolute/path/to/photo-workbench'
+  OUT=$(mktemp -d "${HOME:?}/photo-workbench.XXXXXXXX") || exit 1
+  printf 'Output: %s\n' "$OUT"
+  rc=0
+  node "$PW/examples/mcp-demo.mjs" "$OUT" || rc=$?
+  printf 'MCP demo exit %s\n' "$rc"
+  [ "$rc" -eq 0 ] || exit "$rc"
+  node "$PW/examples/check-demo.mjs" "$OUT"
+)</pre>
+<h2>CLI and MCP results</h2>
+<p>Keep inputs and directories stable. Use a private local directory without links or syncing. Missing inputs remain failed. An existing manifest blocks the batch. A copy collision fails that entry. Successful files are kept. There is no overwrite or automatic retry.</p>
+<p>CLI exit 0 means complete without a <code>cleanupWarning</code>. Exit 2 means file failures or a cleanup warning, even on a complete export. Both print the report to stdout. Exit 1 means a usage, setup, recipe or manifest error and prints JSON to stderr, even with a warning.</p>
+<p>For MCP, check <code>result.isError</code> on each call to <code>finish_batch</code>. It is false only for complete success without a cleanup warning. Read <code>result.structuredContent</code> or the JSON in <code>result.content[0].text</code>. Check counts, <code>errorCode</code> and <code>error</code>. A directory close warning may appear only in the response after the manifest was written. Check retained files before retrying.</p>
+<p>Both tools require hard links and a verifiable directory anchor at <code>/.vol</code> on macOS or <code>/proc/self/fd</code> on Linux. Concurrent changes can still interfere. If <code>manifestState</code> is <code>uncertain</code>, even a complete-looking manifest is unconfirmed. Follow the exit code or MCP response, inspect existing copies and use a fresh directory for another run.</p>
+<p>See the <a href="https://github.com/linyuxuanlin/photo-workbench">source and README</a>. Software is licensed under MIT. The synthetic demo scenes are CC0.</p>
+</article><footer><a href="/en/">Back to workspace ↗</a><span>PHOTO WORKBENCH / TECHNICAL GUIDE</span></footer></main></body></html>

@@ -1,3 +1,4 @@
+import { localizeReport } from './locale.mjs'
 import { LIMITS, basename, manifest, outputName, recipe } from './core.mjs'
 import { zip } from './zip.mjs'
 
@@ -29,8 +30,9 @@ function csv(report) {
   return ['source,status,output,width,height,original_sha256,output_sha256,warning', ...rows].join('\n')
 }
 
-function artifacts(entries, reference, preset, copies) {
-  const report = manifest(entries, reference, preset)
+function artifacts(entries, reference, preset, copies, locale) {
+  // Translate before serializing so both manifests and the ZIP budget agree.
+  const report = localizeReport(manifest(entries, reference, preset), locale)
   const json = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
   const sheet = new Blob([csv(report)], { type: 'text/csv' })
   const files = [...copies, { name: 'manifest.json', blob: json }, { name: 'delivery.csv', blob: sheet }]
@@ -40,7 +42,7 @@ function artifacts(entries, reference, preset, copies) {
 }
 
 export async function deliver(items, reference, input, {
-  process, stopped = () => false, progress = () => {}, limit = LIMITS.outputBytes, previousBytes = 0
+  process, locale = 'zh-CN', stopped = () => false, progress = () => {}, limit = LIMITS.outputBytes, previousBytes = 0
 }) {
   const available = limit - previousBytes
   const queue = items.map(({ file, skip, synthetic }) => ({ file, skip, synthetic }))
@@ -83,16 +85,16 @@ export async function deliver(items, reference, input, {
   // A failed replacement exposes diagnostics only. Never trim a replacement
   // to the remaining budget and publish it as a successful smaller batch.
   if (previousBytes && (over || !copies.length)) {
-    return { retained: over ? 'capacity' : 'empty', entries: manifest(entries, reference, preset).entries }
+    return { retained: over ? 'capacity' : 'empty', entries: localizeReport(manifest(entries, reference, preset), locale).entries }
   }
-  let result = artifacts(entries, reference, preset, copies)
+  let result = artifacts(entries, reference, preset, copies, locale)
   if (previousBytes && result.bytes > available) return { retained: 'capacity', entries: result.report.entries }
   while (result.bytes > limit && copies.length) {
     const last = entries.findLastIndex(e => e.status === 'exported')
     const { source, originalSha256, synthetic } = entries[last]
     entries[last] = { source, originalSha256, synthetic, status: 'error', errorCode: 'OUTPUT_LIMIT' }
     copies.pop()
-    result = artifacts(entries, reference, preset, copies)
+    result = artifacts(entries, reference, preset, copies, locale)
   }
   return result
 }

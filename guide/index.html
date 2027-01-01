@@ -1,8 +1,14 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench 使用指南 · 可追溯照片批量处理</title><meta name="description" content="Photo Workbench 的传统修图参数、批量导出、质量指标和 CLI/MCP 接口。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/guide/"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/src/style.css"></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench 使用指南 · 可追溯照片批量处理</title><meta name="description" content="Photo Workbench 的传统修图参数、批量导出、质量指标和 CLI/MCP 接口。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/guide/">
+<link rel="alternate" hreflang="zh-CN" href="https://photo-workbench.wiki-power.com/guide/">
+<link rel="alternate" hreflang="en" href="https://photo-workbench.wiki-power.com/en/guide/">
+<link rel="alternate" hreflang="x-default" href="https://photo-workbench.wiki-power.com/en/guide/">
+<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/src/style.css"></head>
 <body class="guide">
 <header>
   <a class="brand" href="/"><img src="/favicon.svg" alt="" width="29" height="29">Photo Workbench</a>
-  <nav><a href="/">工作台</a><a href="https://github.com/linyuxuanlin/photo-workbench">GitHub ↗</a></nav>
+  <nav>
+    <a lang="en" hreflang="en" href="/en/guide/" target="_blank" rel="noopener">English</a>
+    <a href="/">工作台</a><a class="repo" href="https://github.com/linyuxuanlin/photo-workbench">GitHub ↗</a></nav>
 </header>
 <main><article>
 <h1>照片批量处理与交付指南</h1>
@@ -16,7 +22,7 @@
 <li>用底片栏、方向键或上一张和下一张按钮换图。点网格图标展开接触印样。选中“设为参考”只记录文件名，再点一次取消。不会自动匹配颜色。</li>
 <li>本机照片默认全部交付。“跳过此张”只排除这张的输出，仍保留原图和清单行。点“恢复交付”可撤销。“移出当前照片”会把照片从本次任务中移出，磁盘原文件保留。</li>
 <li>拖动分割线对照同一张照片的原图与调整后预览。旋转或裁切后请用并排查看。单独查看原图和预览时可放大灯箱，按 Esc 退出。预览长边最多 1,000 像素。</li>
-<li>全局配方应用于所有未跳过的照片。可保存和导入配方 JSON，导入后需重新选择本机参考图。未知参数、类型不符或数值越界会导致配方校验失败。不同光线建议分组处理。</li>
+<li>全局配方应用于所有未跳过的照片。可保存和导入配方 JSON，导入后需重新选择本机参考图。未知参数、类型不符或数值越界会导致配方校验失败。不同光线建议分组处理。请优先使用单独保存的配方；选择器接受不超过 100,000 字节的 JSON，大批次交付清单可能超过这一限制。</li>
 </ol>
 <h2>核对交付</h2>
 <p>生成交付包后下载 ZIP，内含成功处理的副本、manifest.json 和 delivery.csv。清单按原顺序保留文件名。JSON 还记录全局配方、参考图和尺寸分组。副本编号对应原顺序，跳过时会有空号。</p>

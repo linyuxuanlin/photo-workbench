@@ -1,0 +1,178 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench · Batch photo editor</title><meta name="description" content="Edit JPEG, PNG and WebP photos in your browser. Compare edits, apply a single recipe to a batch and export copies with SHA-256 checksums. No uploads."><link rel="canonical" href="https://photo-workbench.wiki-power.com/en/">
+<link rel="alternate" hreflang="zh-CN" href="https://photo-workbench.wiki-power.com/">
+<link rel="alternate" hreflang="en" href="https://photo-workbench.wiki-power.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://photo-workbench.wiki-power.com/en/">
+<link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#18191c"><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Photo Workbench","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","url":"https://photo-workbench.wiki-power.com/en/","inLanguage":"en","description":"Local deterministic batch finishing for JPEG, PNG and WebP with reproducible recipes and delivery manifest."}</script></head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8h20M2 16h20M7 4v4m5-4v4m5-4v4M7 16v4m5-4v4m5-4v4M12 8v8"/></symbol>
+  <symbol id="grid" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 12h10m5 0h3M3 18h3m5 0h10"/><circle cx="9.5" cy="6" r="2.2"/><circle cx="15.5" cy="12" r="2.2"/><circle cx="8.5" cy="18" r="2.2"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M6 21V4q3-2 6 0t7 0v10q-4 2-7 0t-6 0"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M12 2v20M5 8v8m3-8v8"/></symbol>
+  <symbol id="compare" viewBox="0 0 24 24"><rect x="2" y="5" width="8" height="14" rx="1"/><rect x="14" y="5" width="8" height="14" rx="1"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-7 4 1 7m4-7-1 7"/></symbol>
+  <symbol id="photos" viewBox="0 0 24 24"><rect x="6" y="3" width="15" height="15" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h12M6 15l5-5 3 3 2-2 5 5"/><circle cx="16" cy="7" r="1"/></symbol>
+</svg>
+<header>
+  <a class="brand" href="/en/"><img src="/favicon.svg" alt="" width="29" height="29">Photo Workbench</a>
+  <span class="local">On device</span>
+  <nav>
+    <a lang="zh-CN" hreflang="zh-CN" href="/" target="_blank" rel="noopener">中文</a>
+    <a href="/en/guide/" target="_blank" rel="noopener"><svg><use href="#book"/></svg>Guide</a>
+    <a class="repo" href="https://github.com/linyuxuanlin/photo-workbench" target="_blank" rel="noopener">GitHub ↗</a>
+    <a class="history" href="#delivery"><svg><use href="#box"/></svg>Exports<span id="history-count" hidden></span></a>
+  </nav>
+</header>
+<main>
+  <div class="layout">
+    <div class="workspace">
+      <section id="proof" aria-label="Photo viewer">
+        <div class="toolbar" id="viewer-tools" hidden>
+          <div class="filename" aria-live="polite" aria-atomic="true"><span id="origin"></span><strong id="name"></strong></div>
+          <div class="modes" role="group" aria-label="Comparison mode">
+            <button data-mode="before">Before</button>
+            <button data-mode="split"><svg><use href="#split"/></svg>Split</button>
+            <button data-mode="pair"><svg><use href="#compare"/></svg>Side by side</button>
+            <button data-mode="after">After</button>
+          </div>
+          <button id="focus" class="icon" aria-label="Expand viewer" title="Expand viewer"><svg><use href="#expand"/></svg></button>
+        </div>
+        <p id="geometry-note" role="status" hidden></p>
+        <div class="stage" id="drop">
+          <div id="empty">
+            <i class="corners" aria-hidden="true"></i>
+            <div class="slides" aria-hidden="true">
+              <div><img src="/demo/scene-3.jpg" alt=""><span>PW &nbsp; 03</span></div>
+              <div><img src="/demo/scene-2.jpg" alt=""><span>PW &nbsp; 02</span></div>
+              <div><img src="/demo/scene-1.jpg" alt=""><span>PW &nbsp; 01</span></div>
+            </div>
+            <h1><span>Drop photos here</span><span>Choose photos to start</span></h1>
+            <p>Up to 60 photos · JPEG, PNG or WebP</p>
+            <div class="start">
+              <button id="import" class="primary"><svg><use href="#plus"/></svg>Import photos</button>
+              <button id="demo" title="Try three synthetic sample photos"><svg><use href="#photos"/></svg>Try demo</button>
+            </div>
+            <p class="limits">30 MB / 20 MP per photo <span>·</span> <a href="/en/guide/#formats" target="_blank" rel="noopener">Using HEIC or RAW? ↗</a></p>
+          </div>
+          <div id="comparison" data-view="split" hidden>
+            <div id="pair">
+              <figure class="before"><img id="original" alt="Original photo, scaled to fit"><figcaption>Before</figcaption></figure>
+              <figure class="after"><img id="edited" alt="Photo with the batch recipe applied"><figcaption>After</figcaption></figure>
+              <label id="divider"><input id="split-position" type="range" min="0" max="100" value="50" aria-label="Before and after split position"><span><svg class="back"><use href="#arrow"/></svg><svg><use href="#arrow"/></svg></span></label>
+            </div>
+            <span id="loading" role="status"></span>
+          </div>
+        </div>
+        <div class="viewer-foot" id="viewer-foot" hidden>
+          <div class="pager">
+            <button class="icon" id="prev" aria-label="Previous photo"><svg class="back"><use href="#arrow"/></svg></button>
+            <b id="position"></b>
+            <button class="icon" id="next" aria-label="Next photo"><svg><use href="#arrow"/></svg></button>
+          </div>
+          <span id="image-info"></span>
+          <button id="reference" title="Records the filename only. Colors are not matched automatically."><svg><use href="#pin"/></svg><span>Set reference</span></button>
+          <button id="skip" title="Exclude this photo from export and keep it in the filmstrip">Skip</button>
+        </div>
+      </section>
+      <div id="file-status" role="status" class="message"></div>
+      <section id="source">
+        <input id="files" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <div class="strip-head">
+          <h2><svg><use href="#film"/></svg>Filmstrip</h2><span id="count">0 photos</span>
+          <span id="session-status" role="status">Photos stay on this device</span>
+          <button id="strip-toggle" aria-controls="filmstrip" aria-expanded="true" hidden>Hide</button>
+          <button id="add" title="Add JPEG, PNG or WebP files. Up to 60 photos, 30 MB and 20 MP each." hidden><svg><use href="#plus"/></svg>Add</button>
+          <button id="grid-toggle" class="icon" aria-label="Show contact sheet" title="Show contact sheet" aria-pressed="false" hidden><svg><use href="#grid"/></svg></button>
+          <button id="reset" class="icon" aria-label="Clear session" title="Clear session" hidden><svg><use href="#trash"/></svg></button>
+        </div>
+        <div id="filmstrip" role="group" aria-label="Photos in this batch"></div>
+        <div id="strip-meta" hidden>
+          <span id="ref-label"></span>
+          <button id="include-demo" hidden>Include demos</button>
+          <button id="remove-demo" hidden>Remove demos</button>
+          <button id="remove" title="Remove the selected photo from this session">Remove photo</button>
+        </div>
+      </section>
+    </div>
+    <aside id="recipe">
+      <div class="recipe-head">
+        <h2><svg><use href="#sliders"/></svg>Batch recipe</h2>
+        <span id="demo-recipe" role="status" hidden></span>
+        <button id="reset-recipe"><svg><use href="#undo"/></svg>Reset</button>
+      </div>
+      <details id="scope" open>
+        <summary>Luma histogram<span class="legend"><i></i>Before<i></i>After</span></summary>
+        <div class="chart">
+          <canvas id="histogram" role="img" width="512" height="144" aria-label="Luma histogram"></canvas>
+          <span id="chart-empty">No photo selected</span>
+        </div>
+        <div id="metrics"></div>
+        <p class="note" id="metric-note" hidden>Current crop · Preview up to 1,000 px on the long edge</p>
+      </details>
+      <section class="adjustments">
+        <div id="controls"></div>
+        <div class="buttons">
+          <button id="load-recipe">Load recipe</button>
+          <input id="recipe-file" type="file" accept="application/json,.json" hidden>
+          <button id="save-recipe">Save recipe</button>
+        </div>
+        <div id="recipe-status" class="message" role="status"></div>
+      </section>
+      <details id="output">
+        <summary>Crop &amp; output<span id="output-label">JPEG · 92%</span></summary>
+        <div class="options">
+          <label>Rotation<select id="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+          <label>File format<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option></select></label>
+          <label for="crop">Center crop <output id="crop-value">0%</output><input id="crop" aria-label="Center crop" type="range" min="0" max="20" step="1" value="0"></label>
+          <label id="quality-label" for="quality">JPEG quality <output id="quality-value">92%</output><input id="quality" aria-label="JPEG quality" type="range" min="0.5" max="1" step="0.01" value="0.92"></label>
+        </div>
+      </details>
+      <div class="export-area">
+        <div id="preview-status" role="status"></div>
+        <p id="selection"></p>
+        <button class="primary" id="export" disabled><svg><use href="#box"/></svg><span>Export batch</span></button>
+        <button id="cancel" hidden>Cancel remaining photos</button>
+        <p class="note" id="export-note">Copies + JSON and CSV manifests · 200 MB limit</p>
+        <a id="latest" href="#delivery" hidden></a>
+      </div>
+    </aside>
+  </div>
+  <section id="delivery" tabindex="-1" aria-labelledby="delivery-title">
+    <div class="delivery-head"><h2 id="delivery-title"><svg><use href="#box"/></svg>Last export</h2><span id="progress" role="status">No exports yet</span><a href="#proof">Back to viewer ↑</a></div>
+    <div id="attempt" role="status"></div>
+    <p id="stale" role="status" hidden></p>
+    <p id="snapshot" hidden></p>
+    <div class="delivery-actions" hidden>
+      <button id="download-zip" class="primary" disabled><svg><use href="#download"/></svg>Download ZIP</button>
+      <button id="download-manifest" disabled>JSON manifest</button>
+      <button id="download-csv" disabled>CSV manifest</button>
+      <button id="release">Discard export</button>
+    </div>
+    <p id="zip-status" role="status" class="error"></p>
+    <p id="report-note" hidden>Review photos, filenames and SHA-256 checksums before sharing. These readings use full-resolution pixels before encoding and may differ from the preview.</p>
+    <div id="report"></div>
+  </section>
+  <noscript>Enable JavaScript for batch editing or use the <a href="/en/guide/">local CLI or MCP tools</a>.</noscript>
+  <footer>
+    <span>Processed on this device · No uploads · Refreshing clears the session</span>
+    <a href="/en/guide/" target="_blank" rel="noopener">User guide ↗</a>
+    <a href="https://github.com/linyuxuanlin/photo-workbench" target="_blank" rel="noopener">GitHub ↗</a>
+  </footer>
+</main>
+<dialog id="confirm-session" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+  <form method="dialog">
+    <h2 id="confirm-title">Confirm action</h2>
+    <p id="confirm-message"></p>
+    <div><button id="confirm-cancel" value="cancel" autofocus>Go back</button><button id="confirm-ok" value="ok" class="primary">Confirm</button></div>
+  </form>
+</dialog>
+<script type="module" src="/src/app.mjs"></script>
+</body></html>

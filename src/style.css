@@ -278,8 +278,7 @@ footer span { margin-right:auto }
   #report td:first-child { font-weight:600 }
   #report td:nth-child(2) { text-align:right; color:var(--accent) }
   #report td:nth-child(3),#report td:nth-child(4),#report td:nth-child(5) { grid-column:1/-1; color:var(--soft) }
-  #report td:nth-child(3)::before { content:"输出尺寸　" }
-  #report td:nth-child(4)::before { content:"亮端变化　" }
+  #report td:is(:nth-child(3),:nth-child(4))::before { content:attr(data-label) "　" }
   #report td:empty { display:none }
 }
 @media(max-width:960px) and (min-height:720px) {
@@ -382,3 +381,44 @@ footer span { margin-right:auto }
 #confirm-session p { color:var(--soft); font-size:14px; line-height:1.6; margin:0 0 20px; }
 #confirm-session form div { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
 #confirm-session button { min-height:40px; padding:0 16px; }
+
+/* Keep language navigation and longer English labels within the original panels. */
+.guide h2 { white-space:normal }
+.guide article p + p { margin-top:10px }
+html:lang(en) #strip-meta { flex-wrap:wrap }
+html:lang(en) #ref-label { white-space:normal; overflow-wrap:anywhere; max-width:100% }
+html:lang(en) .recipe-head { flex-wrap:wrap; gap:4px }
+html:lang(en) #demo-recipe { font-size:12px }
+html:lang(en) #filmstrip b { max-width:calc(100% - 12px); line-height:1.25 }
+html:lang(en) #scope summary { gap:4px }
+html:lang(en) .modes button { white-space:nowrap }
+@media(max-width:960px) {
+  html:lang(en) #scope summary { font-size:13px }
+}
+@media(max-width:720px) {
+  .local { display:none }
+  nav { gap:10px }
+}
+@media(max-width:640px) {
+  html:lang(en) .modes button { padding:0 4px; font-size:12px }
+  html:lang(en) .modes svg { display:none }
+  html:lang(en) #strip-meta { padding-block:5px }
+  html:lang(en) #ref-label { flex:0 0 100% }
+  html:lang(en) .filename { max-width:calc(100% - 96px) }
+  html:lang(en) .strip-head { column-gap:3px }
+  html:lang(en) #add { padding-inline:4px }
+  html:lang(en) .strip-head h2 svg { display:none }
+  html:lang(en) .limits { max-width:200px }
+  html:lang(en) .limits span { display:none }
+  html:lang(en) .limits a { display:block; margin-top:4px }
+}
+@media(max-width:370px) {
+  header { padding-inline:8px; gap:6px }
+  header nav { gap:5px }
+  header .brand { gap:4px; font-size:15px }
+  header nav a { min-width:30px }
+  html:lang(en) .modes button { padding-inline:2px }
+  html:lang(en) #add svg { display:none }
+  html:lang(en) .strip-head button.icon { width:36px }
+  html:lang(en) .start button { padding-inline:9px }
+}

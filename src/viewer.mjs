@@ -1,3 +1,4 @@
+import { ui } from './locale.mjs'
 import { thumbnail, process, errorText } from './browser.mjs'
 
 const $ = id => document.getElementById(id)
@@ -11,22 +12,23 @@ function selectMode(next) {
   compare.dataset.view = actual
   $('geometry-note').hidden = aligned
   $('geometry-note').textContent = aligned ? '' : actual === 'pair'
-    ? '构图已改变，使用并排对照' : '构图已改变，分割不可用，可切换到并排对照'
+    ? ui.pair : ui.unaligned
   updateDivider()
   for (const button of modes) {
     button.setAttribute('aria-pressed', button.dataset.mode === actual)
     button.disabled = button.dataset.mode === 'split' && !aligned
-    button.title = button.disabled ? '旋转或裁切后请用并排对照' : ''
+    button.title = button.disabled ? ui.splitDisabled : ''
   }
 }
 for (const button of modes) button.onclick = () => selectMode(button.dataset.mode)
 function updateDivider() {
   const percent = $('split-position').valueAsNumber
+  $('split-position').setAttribute('aria-valuetext', percent + '%')
   const width = $('pair').clientWidth
   const split = compare.dataset.view === 'split'
   $('pair').style.setProperty('--pos', percent + '%')
   // Never draw a label over pixels from the other side of the wipe.
-  document.querySelector('.before figcaption').hidden = split && width * percent / 100 < 60
+  document.querySelector('.before figcaption').hidden = split && width * percent / 100 < 76
   document.querySelector('.after figcaption').hidden = split && width * (100 - percent) / 100 < 94
 }
 $('split-position').oninput = updateDivider
@@ -34,7 +36,7 @@ new ResizeObserver(updateDivider).observe($('pair'))
 
 function focus(active) {
   document.body.classList.toggle('focused', active)
-  const label = active ? '退出放大 (Esc)' : '放大灯箱'
+  const label = active ? ui.shrink : ui.enlarge
   $('focus').title = label
   $('focus').setAttribute('aria-label', label)
   for (const node of document.querySelectorAll('header, #source, #recipe, #delivery, footer')) node.inert = active
@@ -51,7 +53,7 @@ function draw(metrics) {
   ctx.clearRect(0, 0, width, height)
   $('chart-empty').hidden = !!metrics
   $('metric-note').hidden = !metrics
-  const fields = [['暗端', 'blackPct'], ['亮端', 'whitePct'], ['通道高端', 'channelHighPct']]
+  const fields = [[ui.black, 'blackPct'], [ui.white, 'whitePct'], [ui.high, 'channelHighPct']]
   $('metrics').replaceChildren(...fields.map(([name, key]) => {
     const span = document.createElement('span')
     const values = document.createElement('b')
@@ -102,8 +104,8 @@ export function preview(item, preset) {
   if (frame !== geometry) $('pair').hidden = true
   aligned = !preset.rotate && !preset.crop
   selectMode(mode)
-  $('loading').textContent = changed ? '正在预览…' : '正在更新…'
-  $('preview-status').textContent = '准备预览…'
+  $('loading').textContent = changed ? ui.loading : ui.updating
+  $('preview-status').textContent = ui.preparing
   timer = setTimeout(async () => {
     try {
       const source = !$('original').src && await thumbnail(item.file, 1000)
@@ -120,13 +122,13 @@ export function preview(item, preset) {
       $('pair').hidden = false
       updateDivider()
       $('loading').textContent = ''
-      $('preview-status').textContent = '预览已更新 · 缩略图长边 ≤ 1000 px'
+      $('preview-status').textContent = ui.ready
     } catch (err) {
       if (run !== version) return
       $('pair').hidden = true
       draw(null)
-      $('loading').textContent = '预览失败'
-      $('preview-status').textContent = '预览失败，' + errorText(err.message)
+      $('loading').textContent = ui.previewFailed
+      $('preview-status').textContent = ui.previewFailed + ui.errorSeparator + errorText(err.message)
     }
   }, changed ? 30 : 90)
 }

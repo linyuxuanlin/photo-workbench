@@ -1,4 +1,8 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench · 照片批量交付工作台</title><meta name="description" content="本地批量处理 JPEG、PNG、WebP，传统曝光和色调参数、参考预设、直方图与剪切提醒，导出实际副本和可追溯清单。不上传、不生成图像。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/"><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#18191c"><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Photo Workbench","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","url":"https://photo-workbench.wiki-power.com/","description":"Local deterministic batch finishing for JPEG, PNG and WebP with reproducible recipes and delivery manifest."}</script></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Photo Workbench · 照片批量交付工作台</title><meta name="description" content="本地批量处理 JPEG、PNG、WebP，传统曝光和色调参数、参考预设、直方图与剪切提醒，导出实际副本和可追溯清单。不上传、不生成图像。"><link rel="canonical" href="https://photo-workbench.wiki-power.com/">
+<link rel="alternate" hreflang="zh-CN" href="https://photo-workbench.wiki-power.com/">
+<link rel="alternate" hreflang="en" href="https://photo-workbench.wiki-power.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://photo-workbench.wiki-power.com/en/">
+<link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#18191c"><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Photo Workbench","applicationCategory":"MultimediaApplication","operatingSystem":"Web browser","url":"https://photo-workbench.wiki-power.com/","description":"Local deterministic batch finishing for JPEG, PNG and WebP with reproducible recipes and delivery manifest."}</script></head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
   <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -21,6 +25,7 @@
   <a class="brand" href="/"><img src="/favicon.svg" alt="" width="29" height="29">Photo Workbench</a>
   <span class="local">本地处理</span>
   <nav>
+    <a lang="en" hreflang="en" href="/en/" target="_blank" rel="noopener">English</a>
     <a href="/guide/" target="_blank" rel="noopener"><svg><use href="#book"/></svg>指南</a>
     <a class="repo" href="https://github.com/linyuxuanlin/photo-workbench" target="_blank" rel="noopener">GitHub ↗</a>
     <a class="history" href="#delivery"><svg><use href="#box"/></svg>交付<span class="wide">记录</span><span id="history-count" hidden></span></a>
@@ -31,7 +36,7 @@
     <div class="workspace">
       <section id="proof" aria-label="照片灯箱">
         <div class="toolbar" id="viewer-tools" hidden>
-          <div class="filename"><span id="origin"></span><strong id="name"></strong></div>
+          <div class="filename" aria-live="polite" aria-atomic="true"><span id="origin"></span><strong id="name"></strong></div>
           <div class="modes" role="group" aria-label="查看方式">
             <button data-mode="before">原图</button>
             <button data-mode="split"><svg><use href="#split"/></svg>分割</button>
@@ -88,7 +93,7 @@
           <button id="grid-toggle" class="icon" aria-label="展开接触印样" title="展开接触印样" aria-pressed="false" hidden><svg><use href="#grid"/></svg></button>
           <button id="reset" class="icon" aria-label="清空任务" title="清空任务" hidden><svg><use href="#trash"/></svg></button>
         </div>
-        <div id="filmstrip" aria-label="照片列表"></div>
+        <div id="filmstrip" role="group" aria-label="照片列表"></div>
         <div id="strip-meta" hidden>
           <span id="ref-label"></span>
           <button id="include-demo" hidden>包含合成样片</button>
@@ -106,7 +111,7 @@
       <details id="scope" open>
         <summary>亮度直方图<span class="legend"><i></i>调整前<i></i>调整后</span></summary>
         <div class="chart">
-          <canvas id="histogram" width="512" height="144" aria-label="亮度直方图"></canvas>
+          <canvas id="histogram" role="img" width="512" height="144" aria-label="亮度直方图"></canvas>
           <span id="chart-empty">等待照片</span>
         </div>
         <div id="metrics"></div>
@@ -126,8 +131,8 @@
         <div class="options">
           <label>旋转<select id="rotate"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
           <label>输出格式<select id="format"><option value="jpeg">JPEG</option><option value="png">PNG</option></select></label>
-          <label>对称中心裁切 <output id="crop-value">0%</output><input id="crop" type="range" min="0" max="20" step="1" value="0"></label>
-          <label id="quality-label">JPEG 质量 <output id="quality-value">92%</output><input id="quality" type="range" min="0.5" max="1" step="0.01" value="0.92"></label>
+          <label for="crop">对称中心裁切 <output id="crop-value">0%</output><input id="crop" aria-label="对称中心裁切" type="range" min="0" max="20" step="1" value="0"></label>
+          <label id="quality-label" for="quality">JPEG 质量 <output id="quality-value">92%</output><input id="quality" aria-label="JPEG 质量" type="range" min="0.5" max="1" step="0.01" value="0.92"></label>
         </div>
       </details>
       <div class="export-area">
@@ -140,8 +145,8 @@
       </div>
     </aside>
   </div>
-  <section id="delivery">
-    <div class="delivery-head"><h2><svg><use href="#box"/></svg>交付记录</h2><span id="progress" role="status">尚未导出</span><a href="#proof">返回灯箱 ↑</a></div>
+  <section id="delivery" tabindex="-1" aria-labelledby="delivery-title">
+    <div class="delivery-head"><h2 id="delivery-title"><svg><use href="#box"/></svg>交付记录</h2><span id="progress" role="status">尚未导出</span><a href="#proof">返回灯箱 ↑</a></div>
     <div id="attempt" role="status"></div>
     <p id="stale" role="status" hidden></p>
     <p id="snapshot" hidden></p>

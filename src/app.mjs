@@ -2,6 +2,7 @@ import { DEFAULT, RANGES, basename, recipe, recipeDocument, LIMITS } from './cor
 import { process, thumbnail, errorText } from './browser.mjs'
 import { appendPhoto, deliver, signature } from './delivery.mjs'
 import { preview } from './viewer.mjs'
+import { locale, ui, warningLabel } from './locale.mjs'
 import './style.css'
 
 const $ = id => document.getElementById(id)
@@ -41,12 +42,12 @@ let packing = null, demoActive = false
 const demoRecipe = recipe({ exposure: .3, warmth: 8, contrast: 7 })
 
 // Recipes apply to the entire included set. Navigation only changes the preview.
-const fields = { exposure: '曝光 EV', warmth: '冷暖', tint: '色偏', contrast: '对比度', saturation: '饱和度' }
+const fields = ui.fields
 for (const [id, title] of Object.entries(fields)) {
   const label = el('label', title, { for: id })
   const [min, max] = RANGES[id]
   label.append(el('output', '', { id: id + '-value', for: id }), el('input', '', {
-    type: 'range', id, min, max, step: id === 'exposure' ? .05 : 1, value: 0
+    type: 'range', id, min, max, 'aria-label': title, step: id === 'exposure' ? .05 : 1, value: 0
   }))
   $('controls').append(label)
 }
@@ -58,13 +59,14 @@ function setRecipe(value, fromDemo = false) {
   demoActive = fromDemo
   $('demo-recipe').hidden = !demoActive
   status('demo-recipe', Object.keys(preset).some(k => preset[k] !== demoRecipe[k])
-    ? '演示配方已调整' : '演示配方生效中')
+    ? ui.demoEdited : ui.demoActive)
   for (const [key, v] of Object.entries(preset)) {
     $(key).value = v
     if (!$(key + '-value')) continue
     const sign = v > 0 ? '+' : ''
     status(key + '-value', key === 'quality' ? Math.round(v * 100) + '%' :
       key === 'crop' ? v + '%' : sign + (key === 'exposure' && Number(v.toFixed(2)) === v ? v.toFixed(2) : v))
+    $(key).setAttribute('aria-valuetext', $(key + '-value').textContent)
   }
   $('quality-label').hidden = preset.format !== 'jpeg'
   status('output-label', formatLabel(preset))
@@ -88,15 +90,15 @@ $('recipe-file').onchange = async e => {
   importing = true
   render()
   try {
-    if (file.size > 100000) throw Error('配方文件过大')
+    if (file.size > 100000) throw Error(ui.recipeLarge)
     const json = JSON.parse(await file.text())
     const input = recipeDocument(json).recipe
-    if (!Object.keys(json.recipe ?? json).length) throw Error('缺少配方参数')
+    if (!Object.keys(json.recipe ?? json).length) throw Error(ui.recipeEmpty)
     setRecipe(input)
     reference = null
-    status('recipe-status', '已载入配方，请按需重新指定本机参考图。')
+    status('recipe-status', ui.recipeLoaded)
   } catch (err) {
-    status('recipe-status', '无法读取配方，' + errorText(err.message))
+    status('recipe-status', ui.recipeFailed + (err instanceof SyntaxError ? ui.badJson : errorText(err.message)))
   } finally {
     importing = false
     render()
@@ -115,8 +117,8 @@ function renderStrip() {
     expandStrip(true)
     strip.classList.remove('grid')
     $('grid-toggle').setAttribute('aria-pressed', 'false')
-    $('grid-toggle').setAttribute('aria-label', '展开接触印样')
-    $('grid-toggle').title = '展开接触印样'
+    $('grid-toggle').setAttribute('aria-label', ui.grid)
+    $('grid-toggle').title = ui.grid
     strip.replaceChildren(...Array.from({ length: 18 }, (_, i) => {
       const slot = el('div', '', { class: 'slot', 'aria-hidden': true })
       slot.append(el('span', two(i + 1)))
@@ -127,7 +129,7 @@ function renderStrip() {
   const mixed = items.some(it => it.synthetic) && items.some(it => !it.synthetic)
   const buttons = items.map((it, i) => {
     const name = it.file.name
-    const tags = [it.synthetic && mixed && '样片', reference === it && '参考', it.skip && '跳过'].filter(Boolean)
+    const tags = [it.synthetic && mixed && ui.demoTag, reference === it && ui.refTag, it.skip && ui.skipTag].filter(Boolean)
     let button = strip.children[i]
     if (button?.dataset.id !== String(it.id)) {
       button = el('button', '', { 'data-id': it.id, title: name })
@@ -162,34 +164,35 @@ function render() {
   $('add').disabled = locked || items.length >= LIMITS.files
   $('prev').disabled = selected <= 0
   $('next').disabled = selected >= items.length - 1
-  status('count', items.length + ' 张')
-  const mix = [local && '本机 ' + local + ' 张', samples && '合成样片 ' + samples + ' 张', items.length === LIMITS.files && '已达上限'].filter(Boolean).join(' · ')
-  status('session-status', mix || '原图留在本机，不上传')
+  status('count', ui.count(items.length))
+  const mix = [local && ui.localCount(local), samples && ui.demoCount(samples), items.length === LIMITS.files && ui.full].filter(Boolean).join(' · ')
+  status('session-status', mix || ui.private)
   if (item) {
     const dims = item.width + ' × ' + item.height + ' px'
     status('name', item.file.name)
     $('name').title = item.file.name
-    status('origin', (item.synthetic ? '合成样片' : '本机') + (item.skip ? ' · 已跳过' : ''))
+    status('origin', (item.synthetic ? ui.synthetic : ui.local) + (item.skip ? ' · ' + ui.skipped : ''))
     $('origin').classList.toggle('sample', item.synthetic)
     status('position', two(selected + 1) + ' / ' + two(items.length))
     status('image-info', dims)
     const isRef = item === reference
     $('reference').setAttribute('aria-pressed', isRef)
-    $('reference').querySelector('span').textContent = isRef ? '已设参考' : '设为参考'
+    $('reference').querySelector('span').textContent = isRef ? ui.isRef : ui.setRef
     $('skip').setAttribute('aria-pressed', item.skip)
-    status('skip', item.skip ? '恢复交付' : '跳过此张')
-    status('ref-label', reference ? '参考 · ' + reference.file.name : '参考图仅作记录，不自动匹配颜色')
+    status('skip', item.skip ? ui.restore : ui.skip)
+    $('skip').title = item.skip ? ui.restoreHint : ui.skipHint
+    status('ref-label', reference ? ui.reference + reference.file.name : ui.refHint)
     $('ref-label').title = $('ref-label').textContent
   }
   $('export').disabled = locked || !kept
   $('export').hidden = busy
   $('cancel').hidden = !busy
   const demoCount = samples - excluded
-  const selection = ['交付 ' + kept + ' 张' + (demoCount ? '（含 ' + demoCount + ' 张合成样片）' : '')]
-  if (excluded) selection.push('已排除 ' + excluded + ' 张合成样片')
-  if (skipped > excluded) selection.push('跳过 ' + (skipped - excluded) + ' 张本机照片')
-  if (!busy) status('selection', item ? selection.join(' · ') : '同一配方将应用于整批照片')
-  if (!busy) status('export-note', '副本 + JSON / CSV 清单 · 新旧合计 ≤ 200 MB')
+  const selection = [ui.selection(kept, demoCount)]
+  if (excluded) selection.push(ui.excluded(excluded))
+  if (skipped > excluded) selection.push(ui.skippedLocal(skipped - excluded))
+  if (!busy) status('selection', item ? selection.join(' · ') : ui.scope)
+  if (!busy) status('export-note', ui.budget)
   renderStrip()
   checkSnapshot()
 }
@@ -211,7 +214,7 @@ document.addEventListener('keydown', event => {
 })
 function expandStrip(open) {
   $('strip-toggle').setAttribute('aria-expanded', open)
-  status('strip-toggle', open ? '收起' : '展开')
+  status('strip-toggle', open ? ui.collapse : ui.expand)
   strip.classList.toggle('collapsed', !open)
   if (open) showSelected()
 }
@@ -219,7 +222,7 @@ $('strip-toggle').onclick = () => expandStrip(strip.classList.contains('collapse
 $('grid-toggle').onclick = () => {
   expandStrip(true)
   const expanded = strip.classList.toggle('grid')
-  const label = expanded ? '收起接触印样' : '展开接触印样'
+  const label = expanded ? ui.strip : ui.grid
   $('grid-toggle').setAttribute('aria-pressed', expanded)
   $('grid-toggle').setAttribute('aria-label', label)
   $('grid-toggle').title = label
@@ -256,17 +259,18 @@ $('include-demo').onclick = () => {
 }
 $('reset').onclick = async () => {
   if (busy || importing || packing) return
-  if ((items.length || last) && !await confirmSession('清空任务？', '清空任务中的 ' + items.length + ' 张照片？内存中的选片、参考图、配方和上次导出记录及副本都会丢失。原文件和已下载的文件不受影响。', '清空任务')) return
+  if ((items.length || last) && !await confirmSession(ui.clearTitle, ui.clearMessage(items.length), ui.clear)) return
   if (busy || importing || packing) return
   clearResults()
   removeWhere(() => true)
   setRecipe(DEFAULT)
+  $('import').focus()
 }
 
 async function samples() {
   return Promise.all([1,2,3].map(async n => {
     const response = await fetch('/demo/scene-' + n + '.jpg')
-    if (!response.ok) throw Error('演示素材不可用')
+    if (!response.ok) throw Error(ui.demoMissing)
     return new File([await response.blob()], 'SYNTHETIC-scene-' + n + '.jpg', { type: 'image/jpeg' })
   }))
 }
@@ -279,12 +283,12 @@ async function addFiles(files, synthetic = false) {
     if (synthetic) files = await samples()
     for (const [i, file] of files.entries()) {
       if (items.length >= LIMITS.files) {
-        errors.push('已达 60 张上限，其余文件未导入')
+        errors.push(ui.limit)
         break
       }
-      status('file-status', '正在本机读取 ' + (i + 1) + ' / ' + files.length)
+      status('file-status', ui.reading + (i + 1) + ' / ' + files.length)
       try {
-        if (/\.(heic|heif|raw|cr[23]|arw|nef|dng|raf|orf|rw2)$/i.test(file.name)) throw Error('不支持 HEIC / RAW，请在本机导出 JPEG 或 PNG 副本')
+        if (/\.(heic|heif|raw|cr[23]|arw|nef|dng|raf|orf|rw2)$/i.test(file.name)) throw Error(ui.unsupported)
         const { blob, width, height } = await thumbnail(file)
         appendPhoto(items, { id: ++nextId, file, url: URL.createObjectURL(blob), width, height, synthetic, skip: false })
       } catch (err) {
@@ -334,13 +338,13 @@ function checkSnapshot() {
   const stale = !!last && last.key !== signature(items, reference, preset)
   const incomplete = last && last.report.outcome !== 'complete'
   $('stale').hidden = !stale
-  status('stale', stale ? '照片、选片或配方已变更。下方下载仍是上次导出的版本。' : '')
+  status('stale', stale ? ui.stale : '')
   $('latest').hidden = !last
   $('latest').classList.toggle('changed', stale || !!incomplete)
-  status('latest', stale ? '当前修改未导出 · 查看上次记录 ↓' : incomplete ? '上次导出未全部完成 · 查看记录 ↓' : '查看上次导出 ↓')
+  status('latest', stale ? ui.changed : incomplete ? ui.incomplete : ui.latest)
   $('history-count').hidden = !last
-  status('history-count', last ? last.copies.length + ' 张' : '')
-  $('export').querySelector('span').textContent = last ? '重新生成交付包' : '生成交付包'
+  status('history-count', last ? ui.count(last.copies.length) : '')
+  $('export').querySelector('span').textContent = last ? ui.again : ui.export
 }
 function clearResults() {
   last = null
@@ -351,52 +355,45 @@ function clearResults() {
   status('attempt', '')
   status('zip-status', '')
   for (const id of ['download-zip','download-manifest','download-csv']) $(id).disabled = true
-  $('report').replaceChildren(el('p', '导出后可查看副本、文件名、尺寸和亮度端点变化。清单记录配方、原图与副本的 SHA-256 及完全重复文件。'))
-  status('progress', '尚未导出')
+  $('report').replaceChildren(el('p', ui.reportHint))
+  status('progress', ui.empty)
   checkSnapshot()
 }
-const warningLabels = new Map([
-  ['新增高光亮度端点 > 1 个百分点', '亮端增加'],
-  ['新增暗部亮度端点 > 1 个百分点', '暗端增加'],
-  ['新增单通道高端点 > 3 个百分点', '通道高端增加'],
-  ['短边不足 1000 px（提醒，非质量判定）', '短边不足']
-])
 function showReport({ report, copies, bytes, files }) {
   const { recipe: r, entries, consistency, duplicates, outcome, exported, total, skipped, failed, cancelled } = report
-  const extras = [[skipped,'跳过'],[failed,'失败'],[cancelled,'已取消']].map(([n,label]) =>
-    n && label + ' ' + n + ' 张').filter(Boolean)
-  const resultLabel = { complete: '全部成功', partial: '部分成功', failed: '未生成副本' }
-  const summary = ['上次导出 ' + resultLabel[outcome] + ' ' + exported + '/' + total, ...extras]
-  if (copies.length) summary.push('ZIP 共 ' + files.length + ' 个文件（' + copies.length + ' 张副本 + 2 份清单）', (bytes / 1048576).toFixed(2) + ' MB')
-  else summary.push('仅清单，无副本')
+  const { labels } = ui
+  const extras = [[skipped, ui.skipTag], [failed, labels.error], [cancelled, labels.cancelled]].map(([n,label]) =>
+    n && ui.extra(n, label)).filter(Boolean)
+  const summary = [ui.last + ui.outcome[outcome] + ' ' + exported + '/' + total, ...extras]
+  if (copies.length) summary.push(ui.zip(files.length, copies.length), (bytes / 1048576).toFixed(2) + ' MB')
+  else summary.push(ui.only)
   const snapshot = [
-    new Date(report.generatedAt).toLocaleString('zh-CN', { hour12: false }),
-    '参考图 ' + (report.reference || '未设'), formatLabel(r),
-    ...Object.keys(fields).map(k => fields[k] + ' ' + r[k]), '旋转 ' + r.rotate + '°', '裁切 ' + r.crop + '%'
+    new Date(report.generatedAt).toLocaleString(locale, { hour12: false }),
+    ui.ref + (report.reference || ui.none), formatLabel(r),
+    ...Object.keys(fields).map(k => fields[k] + ' ' + r[k]), ui.rotation + r.rotate + '°', ui.crop + r.crop + '%'
   ].join(' · ')
   const content = document.createDocumentFragment()
   const table = el('table'), head = el('thead'), tr = el('tr'), body = el('tbody')
-  for (const title of ['照片','状态','输出尺寸','亮端变化','检查提醒','副本']) tr.append(el('th', title))
+  for (const title of ui.columns) tr.append(el('th', title))
   head.append(tr)
-  const labels = { exported: '已导出', skipped: '已跳过', cancelled: '已取消', error: '失败' }
   for (const e of entries) {
     const row = el('tr'), cell = el('td')
     const values = [
-      e.source + (e.synthetic ? '（合成样片）' : ''), labels[e.status],
+      e.source + (e.synthetic ? ui.sampleLabel : ''), labels[e.status],
       e.output && e.output.width + ' × ' + e.output.height,
       e.after && e.before.whitePct.toFixed(2) + '% → ' + e.after.whitePct.toFixed(2) + '%',
-      e.error ? errorText(e.error) : e.warnings?.length === 0 ? '无新增阈值提醒' : ''
+      e.error ? errorText(e.error) : e.warnings?.length === 0 ? ui.noWarnings : ''
     ]
-    values.forEach(value => row.append(el('td', value)))
+    values.forEach((value, i) => row.append(el('td', value, { 'data-label': ui.columns[i] })))
     if (e.warnings?.length) {
       const details = el('details')
-      details.append(el('summary', e.warnings.map(w => warningLabels.get(w) ?? w).join(' · ')), el('p', e.warnings.join(' / ')))
+      details.append(el('summary', e.warnings.map(w => warningLabel(w, locale)).join(' · ')), el('p', e.warnings.join(' / ')))
       row.lastChild.append(details)
     }
     if (e.status === 'error') row.className = 'error'
     const result = copies.find(f => f.name === e.name)
     if (result) {
-      const button = el('button', '下载', { 'aria-label': '下载 ' + result.name })
+      const button = el('button', ui.download, { 'aria-label': ui.download + ' ' + result.name })
       button.onclick = () => download(result.blob, result.name)
       cell.append(button)
     }
@@ -406,12 +403,12 @@ function showReport({ report, copies, bytes, files }) {
   table.append(head, body)
   content.append(table)
   if (copies.length) {
-    const sizes = Object.entries(consistency.outputDimensions).map(([k, n]) => k + ' px × ' + n + ' 张')
-    const range = consistency.whiteEndpointPctRange.map(n => n.toFixed(2) + '%').join(' 至 ')
-    content.append(el('p', '输出尺寸分组　' + sizes.join('、') + '。亮端比例范围 ' + range + '。端点仅作像素检查，不评定照片质量。'))
+    const sizes = Object.entries(consistency.outputDimensions).map(([k, n]) => ui.size(k, n))
+    const range = consistency.whiteEndpointPctRange.map(n => n.toFixed(2) + '%').join(ui.to)
+    content.append(el('p', ui.consistency(sizes, range)))
   }
   if (duplicates.length) {
-    content.append(el('p', '完全重复原文件 ' + duplicates.length + ' 组（SHA-256 相同），未自动删除。'))
+    content.append(el('p', ui.duplicates(duplicates.length)))
     for (const group of duplicates) content.append(el('p', group.files.join(' · ')))
   }
   $('report').replaceChildren(content)
@@ -426,16 +423,16 @@ function showReport({ report, copies, bytes, files }) {
 }
 function running(message) {
   status('selection', message)
-  status('attempt', '本次' + message + (last ? '。下方仍可下载上次导出。' : ''))
+  status('attempt', ui.current + message + (last ? ui.available : ''))
 }
 function keepPrevious({ retained, entries }) {
   const cancelledCount = entries.filter(e => e.status === 'cancelled').length
-  const reason = retained === 'capacity' ? '新旧交付包合计超出 200 MB，本次未保存。请分批生成，或先下载并释放上次导出。'
-    : '本次未生成副本' + (cancelledCount ? '，已取消 ' + cancelledCount + ' 张' : '') + '。'
-  status('attempt', reason + '已保留上次导出。')
+  const reason = retained === 'capacity' ? ui.capacity
+    : ui.noCopies(cancelledCount)
+  status('attempt', reason + ui.retained)
   const details = el('details')
-  details.append(el('summary', '本次处理明细'))
-  const labels = { exported: '已处理，未保存', skipped: '已跳过', cancelled: '已取消', error: '失败' }
+  details.append(el('summary', ui.details))
+  const labels = { ...ui.labels, exported: ui.unsaved }
   for (const e of entries) details.append(el('p', [e.source, labels[e.status], errorText(e.error)].filter(Boolean).join(' · ')))
   $('attempt').append(details)
 }
@@ -445,15 +442,15 @@ $('export').onclick = async () => {
   busy = true
   cancelled = false
   $('cancel').disabled = false
-  status('export-note', '取消将在当前照片完成后生效' + (last ? '。部分成功的交付包也会替换上次导出。' : ''))
-  running('正在准备交付包')
+  status('export-note', ui.cancelNote + (last ? ui.replaceNote : ''))
+  running(ui.starting)
   render()
   try {
     const result = await deliver(items, reference?.file.name, preset, {
-      process, previousBytes: last?.bytes ?? 0,
+      process, locale, previousBytes: last?.bytes ?? 0,
       stopped: () => cancelled,
       progress: async (i, name) => {
-        running('正在处理 ' + (i + 1) + '/' + items.length + ' · ' + name)
+        running(ui.processing + (i + 1) + '/' + items.length + ' · ' + name)
         await new Promise(resolve => setTimeout(resolve, 20))
       }
     })
@@ -461,32 +458,34 @@ $('export').onclick = async () => {
     // Let an already requested ZIP finish against the old snapshot before swapping it out.
     if (packing) {
       $('cancel').disabled = true
-      status('export-note', '正在完成上次下载，请稍候')
-      running('已处理完毕，等待上次 ZIP 打包完成')
+      status('export-note', ui.waiting)
+      running(ui.packing)
       await packing
     }
     showReport(result)
     last = { ...result, key }
     status('attempt', '')
   } catch (err) {
-    status('attempt', '本次交付失败，' + errorText(err.message) + (last ? '。已保留上次导出。' : ''))
+    status('attempt', ui.failed + errorText(err.message) + (last ? ui.retained : ''))
   } finally {
     busy = false
     render()
+    if (document.activeElement === document.body) $('delivery').focus({ preventScroll: true })
     $('delivery').scrollIntoView({ block: 'start' })
   }
 }
 $('cancel').onclick = () => {
   cancelled = true
   $('cancel').disabled = true
-  running('已请求取消，当前照片完成后停止')
+  running(ui.cancelling)
 }
 $('release').onclick = async () => {
   if (!last || busy || importing || packing) return
-  if (!await confirmSession('释放上次导出？', '释放上次导出的 ' + last.copies.length + ' 张副本和清单？释放后无法再下载该版本。当前选片、配方、原文件和已下载的文件不受影响。', '释放记录')) return
+  if (!await confirmSession(ui.discardTitle, ui.discardMessage(last.copies.length), ui.discard)) return
   if (!last || busy || importing || packing) return
   clearResults()
   render()
+  $('delivery').focus({ preventScroll: true })
 }
 $('download-manifest').onclick = () => download(last.json, 'manifest.json')
 $('download-csv').onclick = () => download(last.sheet, 'delivery.csv')
@@ -497,7 +496,7 @@ $('download-zip').onclick = () => {
   status('zip-status', '')
   packing = snapshot.archive()
     .then(data => download(data, 'photo-delivery.zip'))
-    .catch(err => status('zip-status', '上次导出 ZIP 打包失败，' + errorText(err.message)))
+    .catch(err => status('zip-status', ui.zipFailed + errorText(err.message)))
     .finally(() => {
       packing = null
       $('download-zip').disabled = false

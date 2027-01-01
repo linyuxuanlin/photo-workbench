@@ -1,5 +1,6 @@
+import { locale } from './locale.mjs'
 import {imageSize} from './image-header.mjs';
-import {dimensions,recipe,geometry,transformRGBA,warnings,LIMITS} from './core.mjs';
+import {dimensions,recipe,geometry,transformRGBA,warnings,LIMITS,RANGES} from './core.mjs';
 const canvas=(w,h)=>{let c=document.createElement('canvas');c.width=w;c.height=h;return c};const hash=async b=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');
 export async function decode(file){if(!(file instanceof Blob)||!file.size||file.size>LIMITS.fileBytes||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('JPEG/PNG/WebP, max 30 MB per file.');dimensions(...imageSize(new Uint8Array(await file.arrayBuffer())));let image=await createImageBitmap(file,{imageOrientation:'from-image',colorSpaceConversion:'default'});try{dimensions(image.width,image.height);return image}catch(e){image.close();throw e}}
 const blob=(c,format,q)=>new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('Image encode failed')),format==='png'?'image/png':'image/jpeg',q));
@@ -21,4 +22,22 @@ const messages = new Map([
   ['Invalid recipe', '配方格式无效'],
   ['Invalid rotation or format', '旋转角度或输出格式无效']
 ])
-export const errorText = message => messages.get(message) ?? message
+const english = new Map([
+  ['JPEG/PNG/WebP, max 30 MB per file.', 'Choose a nonempty JPEG, PNG or WebP file up to 30 MB.'],
+  ['Unsupported/corrupt image header', 'The image header is damaged or the format is unsupported.'],
+  ['Image exceeds 20 megapixels or is invalid', 'Invalid dimensions or more than 20 megapixels.'],
+  ['Animated PNG unsupported', 'Animated PNG files are unsupported.'],
+  ['Animated WebP unsupported', 'Animated WebP files are unsupported.'],
+  ['Image encode failed', 'Could not encode the image.'],
+  ['Invalid recipe', 'Check the recipe fields and values.'],
+  ['Invalid rotation or format', 'Use 0°, 90°, 180° or 270° and choose JPEG or PNG.']
+])
+for (const [key, [min, max]] of Object.entries(RANGES)) {
+  const label = { exposure: 'Exposure (EV)', crop: 'Center crop', quality: 'JPEG quality' }[key] ?? key[0].toUpperCase() + key.slice(1)
+  english.set(`Invalid ${key}: ${min} to ${max}`, `${label} must be between ${min} and ${max}.`)
+  const zhLabel = { exposure: '曝光 EV', warmth: '冷暖', tint: '色偏', contrast: '对比度', saturation: '饱和度', crop: '中心裁切', quality: 'JPEG 质量' }[key]
+  messages.set(`Invalid ${key}: ${min} to ${max}`, `${zhLabel}必须在 ${min} 至 ${max} 之间。`)
+}
+export function errorText(message, language = locale) {
+  return (language === 'en' ? english : messages).get(message) ?? message
+}
