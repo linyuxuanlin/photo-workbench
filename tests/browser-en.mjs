@@ -23,10 +23,15 @@ try {
       viewport: {width, height:900}, acceptDownloads:true, locale:'zh-CN', hasTouch:width <= 390
     })
     const page = await context.newPage()
-    const errors = [], requests = []
+    const errors = [], requests = [], blockedAnalytics = []
     page.on('pageerror', err => errors.push(err.message))
     page.on('console', msg => {
-      if (/Content Security Policy/i.test(msg.text())) errors.push(msg.text())
+      if (/Content Security Policy/i.test(msg.text())) {
+        // Cloudflare may inject its shared beacon on a hosted page; strict CSP
+        // must block this known script. Never allow a request to its origin.
+        if (base.hostname === 'photo-workbench.wiki-power.com' && /Loading the script 'https:\/\/static[.]cloudflareinsights[.]com\/beacon[.]min[.]js[^']*' violates.*script-src 'self'.*action has been blocked/i.test(msg.text())) blockedAnalytics.push(msg.text())
+        else errors.push(msg.text())
+      }
     })
     // Vite preview does not serve Cloudflare's _headers. Exercise the deployed policy.
     await page.route('**/*', async route => {
@@ -241,7 +246,7 @@ try {
     await checkPage()
     assert.deepEqual(requests, [])
     await context.close()
-    console.log('PASS English browser', width)
+    console.log('PASS English browser', width, 'blocked host analytics notices:', blockedAnalytics.length)
   }
 } finally {
   await browser.close()
